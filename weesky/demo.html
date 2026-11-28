@@ -1,0 +1,15 @@
+<!-- 저장소 루트에 dogkit.js 가 있다고 가정. 확인: weesky/demo.html 을 열면 시바(기본 모델)와 위스키(실사)가 나란히 보입니다 -->
+<body style="margin:0"><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script><script src="../dogkit.js"></script>
+<script>window.WEESKY={base:""};</script><script src="weesky-glb.js"></script><script src="weesky-dogearth.js"></script>
+<script>
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(500,400);r.setClearColor(0xdde8d8);r.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(r.domElement);
+const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x667755,1.0));const l=new THREE.DirectionalLight(0xffffff,0.9);l.position.set(2,4,3);sc.add(l);
+const cam=new THREE.PerspectiveCamera(35,1.25,.1,100);cam.position.set(1.2,1.6,4.2);cam.lookAt(0,.6,0);
+const other=buildDog({breed:'shiba'});other.g.position.x=-1.6;sc.add(other.g);
+const me=buildDog({breed:'husky',look:{collar:'#2d55e8',bandana:'#c8202b',hat:'beanie'}});sc.add(me.g);
+window.step=(t,moving,head)=>{for(let i=0;i<t*30;i++){animDog(me,1/30,moving,0);animDog(other,1/30,moving,0);if(head!=null)setHeading(me,Math.cos(head),-Math.sin(head),1/30)}r.render(sc,cam);return r.domElement.toDataURL()};
+window.ok=()=>!!me.weesky;
+// live preview: walks for 4 s, then stops (sits after 2.4 s, lies down after 14 s)
+let T=0,last=performance.now();(function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;const mv=(T%30)<4;
+animDog(me,dt,mv,T);animDog(other,dt,mv,T);r.render(sc,cam);requestAnimationFrame(loop)})(last);
+</script>

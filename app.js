@@ -151,7 +151,7 @@ const SIZEL={S:"소형",M:"중형",L:"대형"},CLEN={short:"단모",long:"장모
 const MUSIC={apple:["Apple Music","https://music.apple.com/"],spotify:["Spotify","https://open.spotify.com/"],ytm:["YouTube Music","https://music.youtube.com/"],melon:["멜론","https://www.melon.com/"],genie:["지니","https://www.genie.co.kr/"]};
 const VLV=[["휴대폰 본인인증","내 기록·일기"],["사진 인증","친구 추가·1:1 공유"],["동물등록 인증","그룹·모임·실종 알림"],["만남 확인","신뢰 표시"]];
 function av(d,sz){return`<span class="av" style="background:${dogColor(d)};${sz?`width:${sz}px;height:${sz}px;font-size:${sz*.4}px`:""}">${esc((d.dog||"?").slice(0,1))}</span>`}
-function lookSum(d){const L=d.look||{},a=[];if(L.hat==="santa")a.push("산타 모자");if(L.hat==="antler")a.push("루돌프 뿔");if(L.scarf)a.push("목도리");if(L.collar)a.push("목줄");if(L.harness)a.push("하네스");if(L.bandana)a.push("반다나");if(L.hat==="beanie")a.push("비니");if(L.hat==="cap")a.push("캡");return a.join(" · ")||"견종 기본 모습"}
+function lookSum(d){const L=d.look||{},a=[];if(L.hat==="santa")a.push("산타 모자");if(L.hat==="antler")a.push("루돌프 뿔");if(L.scarf)a.push("목도리");if(L.collar)a.push("목줄");if(L.harness)a.push("하네스");if(L.bandana)a.push("반다나");if(L.hat==="beanie")a.push("비니");if(L.hat==="cap")a.push("캡");return (d.weesky?"실사 3D 모델 · ":"")+(a.join(" · ")||"견종 기본 모습")}
 function renderMe(){const b=$("pgMe"),d=dogById(ME)||API.list[0];ME=d.id;d.avoid=Object.assign({breeds:[],sizes:[],sex:[],intact:0},d.avoid||{});d.cautions=d.cautions||[];d.noTouch=d.noTouch||[];
  const music=ld("de.music","");const lost=ld("de.lost",null);
  b.innerHTML=`<h2>내 강아지</h2><div class="dogs">${API.list.map(x=>`<button class="${x.id===ME?"on":""}" data-me="${x.id}">${av(x)}${esc(x.dog)}</button>`).join("")}<button id="addDog"><span class="av" style="background:#e3e6eb;color:#6b7280">＋</span>추가</button></div>
@@ -195,13 +195,13 @@ const xmasOn=()=>{const d=new Date(),m=d.getMonth()+1,dd=d.getDate();return(m===
 
 /* ---------- 꾸미기 편집기 (회전 미리보기) ---------- */
 let PV=null;
-function pvStart(cv,p){pvStop();const r=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});r.setPixelRatio(Math.min(2,devicePixelRatio||1));const w=cv.clientWidth||320,h=cv.clientHeight||230;r.setSize(w,h,false);
+function pvStart(cv,p){pvStop();const r=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});r.outputEncoding=THREE.sRGBEncoding;r.setPixelRatio(Math.min(2,devicePixelRatio||1));const w=cv.clientWidth||320,h=cv.clientHeight||230;r.setSize(w,h,false);
  const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x8a8070,.95));const dl=new THREE.DirectionalLight(0xffffff,.75);dl.position.set(3,6,4);sc.add(dl);const cm=new THREE.PerspectiveCamera(30,w/h,.1,100);
  PV={r,sc,cm,d:null,rot:.7,drag:null,auto:true,raf:0};pvSet(p);
  cv.onpointerdown=e=>{PV.drag=e.clientX;PV.auto=false;cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(PV&&PV.drag!=null){PV.rot+=(e.clientX-PV.drag)*.012;PV.drag=e.clientX}};cv.onpointerup=()=>{if(PV)PV.drag=null};
  let lt=performance.now();const loop=n=>{if(!PV)return;const dt=Math.min(.05,(n-lt)/1000);lt=n;if(PV.auto)PV.rot+=dt*.6;if(PV.d){PV.d.g.rotation.y=PV.rot;animDog(PV.d,dt,false,n/1000)}PV.r.render(PV.sc,PV.cm);PV.raf=requestAnimationFrame(loop)};PV.raf=requestAnimationFrame(loop)}
-function pvSet(p){if(!PV)return;if(PV.d)PV.sc.remove(PV.d.g);PV.d=buildDog(p);PV.sc.add(PV.d.g);const bb=new THREE.Box3().setFromObject(PV.d.g),c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());PV.d.g.position.sub(new THREE.Vector3(c.x,bb.min.y,c.z));const R=Math.max(sz.x,sz.y,sz.z);PV.cm.position.set(0,sz.y*.75+R*.35,R*2.3);PV.cm.lookAt(0,sz.y*.45,0)}
-function pvStop(){if(PV){cancelAnimationFrame(PV.raf);try{PV.r.dispose();PV.r.forceContextLoss()}catch(e){}PV=null}}
+function pvSet(p){if(!PV)return;if(PV.d&&PV.d.setLook&&PV.d.pid===p.id&&PV.d.pbreed===p.breed){PV.d.setLook(p.look||{},p.coat||"");return}if(PV.d){PV.sc.remove(PV.d.g);PV.d.disposed=true}PV.d=buildDog(p);DEX.linFix&&DEX.linFix(PV.d.g);PV.d.pid=p.id;PV.d.pbreed=p.breed;PV.sc.add(PV.d.g);const bb=new THREE.Box3().setFromObject(PV.d.g),c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());PV.d.g.position.sub(new THREE.Vector3(c.x,bb.min.y,c.z));const R=Math.max(sz.x,sz.y,sz.z);PV.cm.position.set(0,sz.y*.75+R*.35,R*2.3);PV.cm.lookAt(0,sz.y*.45,0)}
+function pvStop(){if(PV){if(PV.d)PV.d.disposed=true;cancelAnimationFrame(PV.raf);try{PV.r.dispose();PV.r.forceContextLoss()}catch(e){}PV=null}}
 $("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")pvStop()});
 const ACC=["#2d55e8","#c0453a","#c8202b","#E0782A","#2fb36d","#1f6f43","#e7a1b0","#141619","#f4efe6","#8e6cc9"];
 function openLook(dog){const L=Object.assign({},dog.look||{});let coat=dog.coat||"";const P=()=>({...dog,coat,look:{...L}});

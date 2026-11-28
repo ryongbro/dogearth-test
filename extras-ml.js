@@ -4,7 +4,11 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let DOGS=ld("de.dogs.v1",null);if(!Array.isArray(DOGS)||!DOGS.length){const old=ld("de.prof.v1",{dog:"Weesky",breed:"husky",coat:"#2c2b2a",look:{mask:"husky",eye:"#6fa8dc",collar:"#2d55e8"}});DOGS=[Object.assign({id:"g"+Date.now().toString(36),age:6,sex:"m",neut:1,wt:23,size:"L",coatLen:"double",chip:1,avoid:{breeds:[],sizes:[],sex:[],intact:0},cautions:[],noTouch:[],tagType:"",tagLink:"",verify:1},old)];sv("de.dogs.v1",DOGS)}
+let DOGS=ld("de.dogs.v1",null);if(!Array.isArray(DOGS)||!DOGS.length){const old=ld("de.prof.v1",null);
+ DOGS=[old?Object.assign({id:"g"+Date.now().toString(36),age:6,sex:"m",neut:1,wt:23,size:"L",coatLen:"double",chip:1,avoid:{breeds:[],sizes:[],sex:[],intact:0},cautions:[],noTouch:[],tagType:"",tagLink:"",verify:1},old)
+  :{id:"g"+Date.now().toString(36),dog:"내 강아지",breed:"mix",coat:"",look:{},age:"",sex:"m",neut:1,wt:"",size:"M",coatLen:"short",chip:0,avoid:{breeds:[],sizes:[],sex:[],intact:0},cautions:[],noTouch:[],tagType:"",tagLink:"",verify:1,fresh:1}];sv("de.dogs.v1",DOGS)}
+// 실사 위스키 모델: 이 폰에 원래 있던 Weesky(허스키) 프로필에만 표시 (새로 설치한 폰·다른 개는 기존 모델)
+if(!ld("de.wmig",false)){DOGS.forEach(d=>{if(!d.fresh&&d.dog==="Weesky"&&d.breed==="husky")d.weesky=true});sv("de.dogs.v1",DOGS);sv("de.wmig",true)}
 let WITH=ld("de.with",[DOGS[0].id]).filter(id=>DOGS.some(d=>d.id===id));if(!WITH.length)WITH=[DOGS[0].id];
 let prof=DOGS.find(d=>d.id===WITH[0])||DOGS[0];
 const withDogs=()=>WITH.map(id=>DOGS.find(d=>d.id===id)).filter(Boolean);
@@ -39,27 +43,31 @@ $("bHist").insertAdjacentHTML("beforebegin",`<button class="ibtn" id="bPad" titl
 
 /* ---------- 3D 강아지 (지도 안 3D 레이어) ---------- */
 const map=DEX.map;let dog=null,SC=null,RND=null,CAM=null,disp=null,target=null,lastMove=0,speed=0,prevFix=null,layerOn=false;
-function setDog(){if(!SC)return;if(dog)SC.remove(dog.g);const list=withDogs();const G=new THREE.Group(),maxS=Math.max(...list.map(p=>specOf(p).s));const parts=list.map((p,i)=>{const d=buildDog(p);d.ph+=i*1.7;const off=(i-(list.length-1)/2);d.g.position.set(-Math.abs(off)*.35,0,off*.95);G.add(d.g);return d});
+// sRGB 출력에서 기존(절차 생성) 강아지 색이 이전과 같게 보이도록 한 번만 선형 변환
+function linFix(o){o.traverse(m=>{if(!m.isMesh)return;const g=m.geometry;if(g&&g.attributes.color&&!g.userData.lin){const c=g.attributes.color;for(let i=0;i<c.array.length;i++)c.array[i]=Math.pow(c.array[i],2.2);c.needsUpdate=true;g.userData.lin=1}
+ (Array.isArray(m.material)?m.material:[m.material]).forEach(mt=>{if(mt&&mt.color&&!mt.userData.lin&&!mt.map){mt.color.convertSRGBToLinear();mt.userData.lin=1}})})}
+DEX.linFix=linFix;
+function setDog(){if(!SC)return;if(dog){SC.remove(dog.g);dog.parts.forEach(p=>p.disposed=true)}const list=withDogs();const G=new THREE.Group(),maxS=Math.max(...list.map(p=>specOf(p).s));const parts=list.map((p,i)=>{const d=buildDog(p);linFix(d.g);d.ph+=i*1.7;const off=(i-(list.length-1)/2);d.g.position.set(-Math.abs(off)*.45,0,off*1.25);G.add(d.g);return d});
  dog={g:G,parts,base:1/Math.max(.7,maxS)*(list.length>1?.85:1),heading:0,wb:null};SC.add(G)}
 const dogLayer={id:"dog3d",type:"custom",renderingMode:"3d",
  onAdd(m,gl){CAM=new THREE.Camera();SC=new THREE.Scene();SC.add(new THREE.HemisphereLight(0xffffff,0x8a8070,1));const dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(-2,6,3);SC.add(dl);
-  RND=new THREE.WebGLRenderer({canvas:m.getCanvas(),context:gl,antialias:true});RND.autoClear=false;setDog()},
+  RND=new THREE.WebGLRenderer({canvas:m.getCanvas(),context:gl,antialias:true});RND.autoClear=false;RND.outputEncoding=THREE.sRGBEncoding;setDog()},
  render(gl,matrix){if(!dog||!disp)return;const mc=maplibregl.MercatorCoordinate.fromLngLat([disp[1],disp[0]],0);
   const z=map.getZoom(),mpp=40075016.686*Math.cos(disp[0]*Math.PI/180)/(512*Math.pow(2,z));const zs=Math.max(.55,Math.min(1,Math.pow(2,(z-17.5)*.35)));
   const sizeM=46*mpp*zs*dog.base,s=mc.meterInMercatorCoordinateUnits()*sizeM;
   const l=new THREE.Matrix4().makeTranslation(mc.x,mc.y,mc.z).scale(new THREE.Vector3(s,-s,s)).multiply(new THREE.Matrix4().makeRotationX(Math.PI/2));
   CAM.projectionMatrix=new THREE.Matrix4().fromArray(matrix).multiply(l);RND.resetState();RND.render(SC,CAM);map.triggerRepaint()}};
 function addLayer(){if(layerOn||!window.THREE)return;try{map.addLayer(dogLayer);layerOn=true;document.body.classList.add("dogon")}catch(e){}}
-DEX.onMapReady=addLayer;if(map.isStyleLoaded&&map.isStyleLoaded())addLayer();
+DEX.dogParts=()=>dog&&dog.parts;DEX.onMapReady=addLayer;if(map.isStyleLoaded&&map.isStyleLoaded())addLayer();
 DEX.onFix=(lat,lng,acc,t)=>{target=[lat,lng];if(!disp)disp=[lat,lng];addLayer();
- if(prevFix){const d=DEX.hav(prevFix,[lat,lng]),dt=Math.max(.5,(t-prevFix[2])/1000);if(d>1.2&&d/dt<8){speed=d/dt;lastMove=Date.now()}}prevFix=[lat,lng,t];
+ if(prevFix){const d=DEX.hav(prevFix,[lat,lng]),dt=Math.max(.5,(t-prevFix[2])/1000);if(d>1.2&&d/dt<8){speed=speed?speed*.6+(d/dt)*.4:d/dt;lastMove=Date.now()}}prevFix=[lat,lng,t];
  if(!DEX.greeted){DEX.greeted=1;showGreet(lat,lng)}};
 let lt=performance.now();
 function loop(n){const dt=Math.min(.05,(n-lt)/1000);lt=n;if(dog&&disp&&target){const d=DEX.hav(disp,target);
-  if(d>60){disp=target.slice()}else{const k=Math.min(1,dt*1.6);const nl=[disp[0]+(target[0]-disp[0])*k,disp[1]+(target[1]-disp[1])*k];
+  if(d>60){disp=target.slice()}else{const step=Math.max(speed||0,.9)*dt*1.15,k=d<=step?1:Math.max(step/d,Math.min(1,dt*.6));const nl=[disp[0]+(target[0]-disp[0])*k,disp[1]+(target[1]-disp[1])*k];
    if(d>.4){const r=Math.PI/180,y=Math.sin((nl[1]-disp[1])*r)*Math.cos(nl[0]*r),x=Math.cos(disp[0]*r)*Math.sin(nl[0]*r)-Math.sin(disp[0]*r)*Math.cos(nl[0]*r)*Math.cos((nl[1]-disp[1])*r);if(Math.hypot(x,y)>1e-12)dog.wb=Math.atan2(y,x)}disp=nl}
   DEX.disp=disp;if(dog.wb!=null){const want=Math.PI/2-dog.wb;let df=want-dog.heading;df=Math.atan2(Math.sin(df),Math.cos(df));dog.heading+=df*Math.min(1,dt*6);dog.g.rotation.y=dog.heading}
-  const moving=Date.now()-lastMove<3500&&d>.25;dog.parts.forEach(p=>animDog(p,dt*(moving?Math.min(1.6,.6+speed/1.4):1),moving,n/1000));map.triggerRepaint()}
+  const moving=Date.now()-lastMove<3000;dog.parts.forEach(p=>{p.speed=moving?speed:0});dog.parts.forEach(p=>animDog(p,dt*(moving?Math.min(1.6,.6+speed/1.4):1),moving,n/1000));map.triggerRepaint()}
  requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 
