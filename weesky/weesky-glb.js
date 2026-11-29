@@ -95,18 +95,18 @@
       function hex(h) { var c = new THREE.Color(h); return [c.r * 255, c.g * 255, c.b * 255]; }
       function recolor() {
         if (!cv || !srcData) return;
-        var L = d.look || {}, coat = d.coat || '', eye = L.eye || '', nose = L.nose || '';
-        if (!coat && !eye && !nose) { skinned.material.map = baseMap; skinned.material.needsUpdate = true; return; }
+        var L = d.look || {}, coat = d.coat || '', eye = L.eye || '', nose = L.nose || '', eyeA = L.eyeR || eye, eyeB = L.eyeL || eye; // 오드아이: 마스크 R=오른쪽 눈(+z), G=왼쪽 눈, B=코
+        if (!coat && !eyeA && !eyeB && !nose) { skinned.material.map = baseMap; skinned.material.needsUpdate = true; return; }
         var x = cv.getContext('2d'), out = x.createImageData(srcData.width, srcData.height), s = srcData.data, o = out.data, m = maskData;
-        var ec = eye && hex(eye), nc = nose && hex(nose), cc = coat && hex(coat);
+        var ea = eyeA && hex(eyeA), eb = eyeB && hex(eyeB), nc = nose && hex(nose), cc = coat && hex(coat);
         for (var i = 0; i < s.length; i += 4) {
           var r = s[i], gg = s[i + 1], b = s[i + 2], lum = (0.299 * r + 0.587 * gg + 0.114 * b) / 255;
-          var me = Math.max(m[i], m[i + 1]) / 255, mn = m[i + 2] / 255;
+          var mr = m[i] / 255, mg = m[i + 1] / 255, me = Math.max(mr, mg), mn = m[i + 2] / 255;
           if (cc && me < 0.05 && mn < 0.05) {
             var w = Math.min(1, Math.max(0, (0.62 - lum) / 0.3)), k = 0.35 + lum * 1.6;
             r = r + (cc[0] * k - r) * w; gg = gg + (cc[1] * k - gg) * w; b = b + (cc[2] * k - b) * w;
           }
-          if (ec && me > 0) { var k2 = 0.45 + lum * 1.3; r += (ec[0] * k2 - r) * me; gg += (ec[1] * k2 - gg) * me; b += (ec[2] * k2 - b) * me; }
+          var ec = mr >= mg ? ea : eb, mm = me; if (ec && mm > 0) { var k2 = 0.45 + lum * 1.3; r += (ec[0] * k2 - r) * mm; gg += (ec[1] * k2 - gg) * mm; b += (ec[2] * k2 - b) * mm; }
           if (nc && mn > 0) { var k3 = 0.5 + lum * 2.2; r += (nc[0] * k3 - r) * mn; gg += (nc[1] * k3 - gg) * mn; b += (nc[2] * k3 - b) * mn; }
           o[i] = r; o[i + 1] = gg; o[i + 2] = b; o[i + 3] = 255;
         }

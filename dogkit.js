@@ -49,15 +49,15 @@ function nets(f,b0,b1,h,colorAt){
  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(pos,3));geo.setAttribute("normal",new THREE.BufferAttribute(N,3));geo.setAttribute("color",new THREE.BufferAttribute(col,3));geo.setIndex(I);return geo}
 const rgb=h=>{const c=new THREE.Color(h);return[c.r,c.g,c.b]};
 const lum3=c=>c[0]*.299+c[1]*.587+c[2]*.114;const mix3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
-const LOOKDEF={ear:"auto",eye:"",nose:"",mask:"auto",spots:0,socks:"auto",tip:"auto",tail:"auto",collar:"",harness:"",bandana:"",hat:"",scarf:""};
-function lookOf(p){const l=Object.assign({},LOOKDEF,(p&&typeof p.look==="object"&&p.look)||{});for(const k in LOOKDEF)if(typeof l[k]!==typeof LOOKDEF[k])l[k]=LOOKDEF[k];["eye","nose","collar","harness","bandana","scarf"].forEach(k=>{if(l[k]&&!/^#[0-9a-f]{6}$/i.test(l[k]))l[k]=""});return l}
+const LOOKDEF={ear:"auto",eye:"",nose:"",mask:"auto",spots:0,socks:"auto",tip:"auto",tail:"auto",collar:"",harness:"",bandana:"",hat:"",scarf:"",eyeL:"",eyeR:""};
+function lookOf(p){const l=Object.assign({},LOOKDEF,(p&&typeof p.look==="object"&&p.look)||{});for(const k in LOOKDEF)if(typeof l[k]!==typeof LOOKDEF[k])l[k]=LOOKDEF[k];["eye","nose","collar","harness","bandana","scarf","eyeL","eyeR"].forEach(k=>{if(l[k]&&!/^#[0-9a-f]{6}$/i.test(l[k]))l[k]=""});return l}
 function specOf(p){const B0=(BREEDS[p.breed]||BREEDS.mix).s,L=lookOf(p),B={...B0};
  if(L.ear!=="auto"&&["up","flop","half","bat"].includes(L.ear)){B.ear=L.ear;if(!B0.er||B0.ear!==L.ear)B.er=L.ear==="up"?1:L.ear==="bat"?1:1}
  if(L.mask!=="auto")B.mask=L.mask==="none"?null:L.mask;
  if(L.socks!=="auto")B.socks=L.socks==="on"?1:0;
  if(L.tip!=="auto")B.tipU=L.tip==="on"?1:0;
  if(L.tail!=="auto")B.tail=L.tail;
- if(L.eye)B.eye=L.eye;
+ if(L.eye)B.eye=L.eye;if(L.eyeL||L.eyeR){B.eyeL=L.eyeL||L.eye||B.eye;B.eyeR=L.eyeR||L.eye||B.eye}
  B.spots=L.spots?1:0;B.forceU=(L.mask!=="auto"&&L.mask!=="none")||L.socks==="on"||L.tip==="on";return B}
 const geoKey=p=>{const L=lookOf(p);return[p.breed,p.coat||"",L.ear,L.mask,L.spots,L.socks,L.tip,L.tail].join("|")};
 function dogModel(p){const B=specOf(p),key=geoKey(p);if(DOGCACHE[key])return DOGCACHE[key];
@@ -130,8 +130,8 @@ function addAcc(par,m,L){const a=m.acc;if(!a)return;const Z=new THREE.Vector3(0,
 const pawMat=c=>{const k=c.join();return pawMats[k]||(pawMats[k]=new THREE.MeshStandardMaterial({color:new THREE.Color(c[0],c[1],c[2]),roughness:.8}))};
 function buildDog(p){const B=specOf(p),m=dogModel(p),L=lookOf(p),g=new THREE.Group(),root=new THREE.Group(),SC=DS*B.s;g.add(root);root.scale.setScalar(SC);
  const Ln=B.len,W=B.w,H=B.leg,bh=B.bh;const body=new THREE.Group();body.position.set(-Ln*.3,H,0);root.add(body);const inner=new THREE.Group();inner.position.set(Ln*.3,-H,0);body.add(inner);inner.add(new THREE.Mesh(m.body,furMat));
- const eyeM=B.eye?(eyeMats[B.eye]||(eyeMats[B.eye]=new THREE.MeshStandardMaterial({color:B.eye,roughness:.2}))):glossMat;
- m.eyes.forEach(e=>{const o=new THREE.Mesh(sphSmooth,eyeM);o.scale.setScalar(m.hs*.075);o.position.set(e[0],e[1],e[2]);inner.add(o);if(B.eye){const pu=new THREE.Mesh(sphSmooth,glossMat);pu.scale.setScalar(m.hs*.045);pu.position.set(e[0]+m.hs*.035,e[1],e[2]);inner.add(pu)}});
+ const eyeMat=c=>c?(eyeMats[c]||(eyeMats[c]=new THREE.MeshStandardMaterial({color:c,roughness:.2}))):glossMat;
+ m.eyes.forEach(e=>{const col=(B.eyeL||B.eyeR)?(e[2]>0?B.eyeR:B.eyeL):B.eye;const o=new THREE.Mesh(sphSmooth,eyeMat(col));o.scale.setScalar(m.hs*.075);o.position.set(e[0],e[1],e[2]);inner.add(o);if(col){const pu=new THREE.Mesh(sphSmooth,glossMat);pu.scale.setScalar(m.hs*.045);pu.position.set(e[0]+m.hs*.035,e[1],e[2]);inner.add(pu)}});
  const no=new THREE.Mesh(sphSmooth,L.nose?accMat(L.nose,.3):glossMat);no.scale.set(m.hs*.13,m.hs*.1,m.hs*.15);no.position.set(m.nose[0],m.nose[1],m.nose[2]);inner.add(no);
  const head=new THREE.Group();inner.add(head);addAcc(inner,m,L);
  const legs=[];

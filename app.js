@@ -151,7 +151,7 @@ const SIZEL={S:"소형",M:"중형",L:"대형"},CLEN={short:"단모",long:"장모
 const MUSIC={apple:["Apple Music","https://music.apple.com/"],spotify:["Spotify","https://open.spotify.com/"],ytm:["YouTube Music","https://music.youtube.com/"],melon:["멜론","https://www.melon.com/"],genie:["지니","https://www.genie.co.kr/"]};
 const VLV=[["휴대폰 본인인증","내 기록·일기"],["사진 인증","친구 추가·1:1 공유"],["동물등록 인증","그룹·모임·실종 알림"],["만남 확인","신뢰 표시"]];
 function av(d,sz){return`<span class="av" style="background:${dogColor(d)};${sz?`width:${sz}px;height:${sz}px;font-size:${sz*.4}px`:""}">${esc((d.dog||"?").slice(0,1))}</span>`}
-function lookSum(d){const L=d.look||{},a=[];if(L.hat==="santa")a.push("산타 모자");if(L.hat==="antler")a.push("루돌프 뿔");if(L.scarf)a.push("목도리");if(L.collar)a.push("목줄");if(L.harness)a.push("하네스");if(L.bandana)a.push("반다나");if(L.hat==="beanie")a.push("비니");if(L.hat==="cap")a.push("캡");return (d.weesky?"실사 3D 모델 · ":"")+(a.join(" · ")||"견종 기본 모습")}
+function lookSum(d){const L=d.look||{},a=[];if(L.eyeL||L.eyeR)a.push("오드아이");if(L.hat==="santa")a.push("산타 모자");if(L.hat==="antler")a.push("루돌프 뿔");if(L.scarf)a.push("목도리");if(L.collar)a.push("목줄");if(L.harness)a.push("하네스");if(L.bandana)a.push("반다나");if(L.hat==="beanie")a.push("비니");if(L.hat==="cap")a.push("캡");return (d.weesky?"실사 3D 모델 · ":"")+(a.join(" · ")||"견종 기본 모습")}
 function renderMe(){const b=$("pgMe"),d=dogById(ME)||API.list[0];ME=d.id;d.avoid=Object.assign({breeds:[],sizes:[],sex:[],intact:0},d.avoid||{});d.cautions=d.cautions||[];d.noTouch=d.noTouch||[];
  const music=ld("de.music","");const lost=ld("de.lost",null);
  b.innerHTML=`<h2>내 강아지</h2><div class="dogs">${API.list.map(x=>`<button class="${x.id===ME?"on":""}" data-me="${x.id}">${av(x)}${esc(x.dog)}</button>`).join("")}<button id="addDog"><span class="av" style="background:#e3e6eb;color:#6b7280">＋</span>추가</button></div>
@@ -204,14 +204,16 @@ function pvSet(p){if(!PV)return;if(PV.d&&PV.d.setLook&&PV.d.pid===p.id&&PV.d.pbr
 function pvStop(){if(PV){if(PV.d)PV.d.disposed=true;cancelAnimationFrame(PV.raf);try{PV.r.dispose();PV.r.forceContextLoss()}catch(e){}PV=null}}
 $("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")pvStop()});
 const ACC=["#2d55e8","#c0453a","#c8202b","#E0782A","#2fb36d","#1f6f43","#e7a1b0","#141619","#f4efe6","#8e6cc9"];
-function openLook(dog){const L=Object.assign({},dog.look||{});let coat=dog.coat||"";const P=()=>({...dog,coat,look:{...L}});
+const EYES=["#3b2414","#7a4a1f","#c98a2b","#6fa8dc","#a9d3f0","#4f8f4a","#1a1a1a"];
+function openLook(dog){const L=Object.assign({},dog.look||{});let odd=!!(L.eyeL||L.eyeR);let coat=dog.coat||"";const P=()=>({...dog,coat,look:{...L}});
  const ch=(k,opts)=>`<div class="chips">${opts.map(([v,l])=>`<button class="${(L[k]??"")===v||(!L[k]&&v==="")?"on":""}" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
  const sw=(k,cols,none)=>`<div class="sw"><button class="no ${L[k]?"":"on"}" data-k="${k}" data-v="">${none||"없음"}</button>${cols.map(c=>`<button class="${L[k]===c?"on":""}" data-k="${k}" data-v="${c}" style="background:${c}"></button>`).join("")}</div>`;
  const html=()=>`<h3>✨ ${esc(dog.dog)} 꾸미기</h3><canvas class="lookpv" id="lpv"></canvas><div style="font-size:12px;color:var(--sub);text-align:center">손가락으로 돌려 보세요</div><div id="lctl"></div><div class="row"><button class="btn sec" id="lrs">초기화</button><button class="btn" id="lsv">저장</button></div>`;
  const ctl=()=>`${xmasOn()?`<span class="lab">🎄 크리스마스</span><div class="chips"><button class="${L.hat==="santa"?"on":""}" data-k="hat" data-v="santa">🎅 산타 모자</button><button class="${L.hat==="antler"?"on":""}" data-k="hat" data-v="antler">🦌 루돌프 뿔</button><button class="${L.scarf==="#c8202b"?"on":""}" data-k="scarf" data-v="#c8202b">🧣 빨간 목도리</button><button class="${L.scarf==="#1f6f43"?"on":""}" data-k="scarf" data-v="#1f6f43">🧣 초록 목도리</button></div>`:""}
  <span class="lab">털색</span><div class="sw"><button class="no ${coat?"":"on"}" data-coat="">기본</button>${["#2c2b2a","#5c6168","#f6f4ef","#e8d6b8","#c9733a","#7a4a2b"].map(c=>`<button class="${coat===c?"on":""}" data-coat="${c}" style="background:${c}"></button>`).join("")}</div>
  <span class="lab">귀</span>${ch("ear",[["","기본"],["up","선 귀"],["flop","접힌 귀"],["half","반접힘"],["bat","박쥐 귀"]])}
- <span class="lab">눈 색</span>${sw("eye",["#3b2414","#7a4a1f","#c98a2b","#6fa8dc","#1a1a1a"],"기본")}<span class="lab">코 색</span>${sw("nose",["#151517","#6b4428","#d98c8c"],"기본")}
+ <span class="lab">눈 색</span><div class="chips"><button class="${odd?"":"on"}" data-odd="0">양쪽 같게</button><button class="${odd?"on":""}" data-odd="1">👁️ 오드아이 (좌우 따로)</button></div>
+ ${odd?`<span class="lab">왼쪽 눈 <small style="color:var(--sub)">(강아지 기준)</small></span>${sw("eyeL",EYES,"기본")}<span class="lab">오른쪽 눈 <small style="color:var(--sub)">(강아지 기준)</small></span>${sw("eyeR",EYES,"기본")}`:sw("eye",EYES,"기본")}<span class="lab">코 색</span>${sw("nose",["#151517","#6b4428","#d98c8c"],"기본")}
  <span class="lab">얼굴 무늬</span>${ch("mask",[["","기본"],["none","없음"],["husky","허스키"],["cheek","볼"],["blaze","이마 줄"]])}
  <span class="lab">흰 양말 · 꼬리 끝</span><div class="chips">${[["socks","on","흰 양말"],["socks","off","양말 없음"],["tip","on","꼬리 끝 흰색"],["tip","off","꼬리 끝 없음"]].map(([k,v,l])=>`<button class="${L[k]===v?"on":""}" data-k="${k}" data-v="${v}">${l}</button>`).join("")}<button class="${L.spots?"on":""}" data-k="spots" data-v="1">점박이</button></div>
  <span class="lab">꼬리</span>${ch("tail",[["","기본"],["curl","말린"],["sickle","낫"],["up","곧은"],["plume","풍성"],["down","내림"],["stub","짧은"]])}
@@ -219,9 +221,10 @@ function openLook(dog){const L=Object.assign({},dog.look||{});let coat=dog.coat|
  <span class="lab">모자</span>${ch("hat",[["","없음"],["beanie","비니"],["cap","캡"],["santa","산타"],["antler","루돌프 뿔"]])}`;
  DEX.openSheet(html());const bindCtl=()=>{$("lctl").innerHTML=ctl();
   document.querySelectorAll("#lctl [data-k]").forEach(x=>x.onclick=()=>{const k=x.dataset.k;let v=x.dataset.v;if(k==="spots"){L.spots=L.spots?0:1}else if(!v||L[k]===v&&["socks","tip","scarf","hat"].includes(k))delete L[k];else L[k]=v;bindCtl();pvSet(P())});
-  document.querySelectorAll("#lctl [data-coat]").forEach(x=>x.onclick=()=>{coat=x.dataset.coat;bindCtl();pvSet(P())})};
+  document.querySelectorAll("#lctl [data-coat]").forEach(x=>x.onclick=()=>{coat=x.dataset.coat;bindCtl();pvSet(P())});
+  document.querySelectorAll("#lctl [data-odd]").forEach(x=>x.onclick=()=>{odd=x.dataset.odd==="1";if(odd){if(L.eye){L.eyeL=L.eyeL||L.eye;L.eyeR=L.eyeR||L.eye}delete L.eye}else{delete L.eyeL;delete L.eyeR}bindCtl();pvSet(P())})};
  bindCtl();requestAnimationFrame(()=>pvStart($("lpv"),P()));
- $("lrs").onclick=()=>{Object.keys(L).forEach(k=>delete L[k]);coat="";bindCtl();pvSet(P())};
+ $("lrs").onclick=()=>{Object.keys(L).forEach(k=>delete L[k]);coat="";odd=false;bindCtl();pvSet(P())};
  $("lsv").onclick=()=>{dog.look={...L};dog.coat=coat;API.save();pvStop();$("sheet").classList.remove("on");toast(`${dog.dog}의 새 모습을 저장했어요 ✨`);renderMe()}}
 
 /* ---------- 실종 모드 ---------- */
@@ -318,4 +321,22 @@ const _vw=window.DE.view;window.DE.view=id=>{_vw(id);evMk.splice(0).forEach(m=>m
 if(DEX.cur){EV.forEach(e=>evMk.push(evMarker(e)));renderEvBar()}
 
 renderLost();
+
+/* ---------- Weesky 구경하기 링크 (#weesky) ---------- */
+if(/(^|[#&?])weesky(=1)?($|&)/.test(location.hash.slice(1)+"&"+location.search.slice(1))){
+ if(!API.list.some(d=>d.weesky)){API.list.unshift({id:"gWS"+Date.now().toString(36),dog:"Weesky",breed:"husky",coat:"#2c2b2a",look:{mask:"husky",collar:"#2d55e8"},age:6,sex:"m",neut:1,wt:23,size:"L",coatLen:"double",chip:1,avoid:{breeds:[],sizes:[],sex:[],intact:0},cautions:[],noTouch:[],tagType:"",verify:1,weesky:true,guest:1});API.save()}
+ const w=API.list.find(d=>d.weesky);API.setWith([w.id]);setTimeout(()=>toast("🐺 Weesky 실사 모델을 불러오는 중이에요"),1200);history.replaceState(null,"",location.pathname)}
+
+/* ---------- 위치 공유 켜기·끄기 (바로 누르는 버튼) ---------- */
+document.head.insertAdjacentHTML("beforeend",`<style>.sharepill{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.95);font:700 13px -apple-system,system-ui,sans-serif;color:#141619;box-shadow:0 2px 10px rgba(0,0,0,.08);white-space:nowrap}
+.sharepill i{width:9px;height:9px;border-radius:50%;background:#9aa0a8}.sharepill.on{background:#2D55E8;border-color:#2D55E8;color:#fff}.sharepill.on i{background:#7dffb2;animation:spulse 1.6s infinite}
+@keyframes spulse{0%{box-shadow:0 0 0 0 rgba(125,255,178,.7)}70%{box-shadow:0 0 0 9px rgba(125,255,178,0)}100%{box-shadow:0 0 0 0 rgba(125,255,178,0)}}</style>`);
+let SHARE=false;// 앱을 열 때마다 항상 꺼짐
+document.querySelector(".gps").insertAdjacentHTML("afterend",`<button class="sharepill" id="shareBtn" aria-pressed="false"><i></i><span>공유 꺼짐</span></button>`);
+function renderShare(){const b=$("shareBtn");b.classList.toggle("on",SHARE);b.setAttribute("aria-pressed",SHARE);b.querySelector("span").textContent=SHARE?"공유 중":"공유 꺼짐"}
+$("shareBtn").onclick=()=>{if(!SHARE&&!ld("de.shareOk",false)){DEX.openSheet(`<h3>위치 공유 켜기</h3><table class="tbl"><tr><td>📍</td><td>내가 고른 친구에게만 보이고, 모르는 사람에게는 보이지 않아요.</td></tr><tr><td>🔘</td><td>이 버튼을 누를 때만 켜지고, 앱을 다시 열면 항상 꺼진 상태로 시작해요.</td></tr><tr><td>🏠</td><td>집 근처 200m 안에서는 위치가 자동으로 가려져요.</td></tr></table><div class="row"><button class="btn" id="sok">확인하고 켜기</button></div><div style="font-size:12px;color:var(--sub);margin-top:8px">이 안내는 처음 한 번만 나와요.</div>`);$("sok").onclick=()=>{sv("de.shareOk",true);$("sheet").classList.remove("on");SHARE=true;renderShare();toast("📍 위치 공유 켬 · 테스트판은 전송 안 됨")};return}
+ SHARE=!SHARE;renderShare();try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}toast(SHARE?"📍 위치 공유 켬":"위치 공유 끔")};
+DEX.isSharing=()=>SHARE;
+const _en2=DEX.onEnd;DEX.onEnd=w=>{_en2&&_en2(w);if(SHARE){SHARE=false;renderShare();toast("산책이 끝나 위치 공유를 껐어요")}};
+renderShare();
 })();
