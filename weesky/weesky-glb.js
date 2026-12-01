@@ -390,6 +390,8 @@
         },
         setLook: function (look, coat) {
           d.look = Object.assign({}, look || {}); d.coat = coat || '';
+          // Christmas set (santa hat or antlers + a scarf): it is worn alone - collar, harness and bandana are hidden while it is on
+          if ((d.look.hat === 'santa' || d.look.hat === 'antler') && d.look.scarf) { delete d.look.collar; delete d.look.harness; delete d.look.bandana; }
           var L = d.look; if (!L.tail || L.tail === 'auto') L.tail = 'level'; if (!L.ear || L.ear === 'auto') L.ear = 'up';
           buildOffsets(L); buildAccessories(L); recolor();
         },
