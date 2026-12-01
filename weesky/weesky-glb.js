@@ -109,7 +109,9 @@
             var w = Math.min(1, Math.max(0, (0.62 - lum) / 0.3)), k = 0.35 + lum * 1.6;
             r = r + (cc[0] * k - r) * w; gg = gg + (cc[1] * k - gg) * w; b = b + (cc[2] * k - b) * w;
           }
-          var ec = mr >= mg ? ea : eb; if (ec && me > 0) { var k2 = 0.45 + lum * 1.3; r += (ec[0] * k2 - r) * me; gg += (ec[1] * k2 - gg) * me; b += (ec[2] * k2 - b) * me; }
+          var ec = mr >= mg ? ea : eb; if (ec && me > 0) {   // DogEarth: 원래 눈의 명암(동공·반사광)은 살리고 색만 바꿈
+            var le = Math.max(18, 0.299 * ec[0] + 0.587 * ec[1] + 0.114 * ec[2]), k2 = Math.min(3.2, lum * 255 * 1.3 / le);
+            r += (Math.min(255, ec[0] * k2) - r) * me; gg += (Math.min(255, ec[1] * k2) - gg) * me; b += (Math.min(255, ec[2] * k2) - b) * me; }
           if (nc && mn > 0) { var k3 = 0.5 + lum * 2.2; r += (nc[0] * k3 - r) * mn; gg += (nc[1] * k3 - gg) * mn; b += (nc[2] * k3 - b) * mn; }
           o[i] = r; o[i + 1] = gg; o[i + 2] = b; o[i + 3] = 255;
         }
