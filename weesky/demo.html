@@ -1,15 +1,26 @@
-<!-- 저장소 루트에 dogkit.js 가 있다고 가정. 확인: weesky/demo.html 을 열면 시바(기본 모델)와 위스키(실사)가 나란히 보입니다 -->
-<body style="margin:0"><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script><script src="../dogkit.js"></script>
-<script>window.WEESKY={base:""};</script><script src="weesky-glb.js"></script><script src="weesky-dogearth.js"></script>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 단독 테스트 페이지. 저장소 루트에 dogkit.js 가 있다고 가정하고 weesky/demo.html 로 엽니다.
+     드래그 = 회전, 핀치/휠 = 확대, 두 손가락 드래그 = 이동, 두 번 탭 = 원위치. 아래 버튼으로 동작 전환. -->
+<body style="margin:0;font:15px system-ui,sans-serif;background:#eef2ee;color:#1c2420">
+<canvas id="cv" style="display:block;width:100%;height:62vh"></canvas><div id="bar" style="padding:0 10px"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="../dogkit.js"></script>
+<script>window.WEESKY={base:""};</script><script src="weesky-glb.js"></script><script src="weesky-dogearth.js"></script><script src="weesky-view.js"></script>
 <script>
-const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(500,400);r.setClearColor(0xdde8d8);r.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(r.domElement);
+const cv=document.getElementById('cv'),r=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});r.setClearColor(0xdde8d8);r.outputEncoding=THREE.sRGBEncoding;
 const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x667755,1.0));const l=new THREE.DirectionalLight(0xffffff,0.9);l.position.set(2,4,3);sc.add(l);
-const cam=new THREE.PerspectiveCamera(35,1.25,.1,100);cam.position.set(1.2,1.6,4.2);cam.lookAt(0,.6,0);
-const other=buildDog({breed:'shiba'});other.g.position.x=-1.6;sc.add(other.g);
-const me=buildDog({breed:'husky',look:{collar:'#2d55e8',bandana:'#c8202b',hat:'beanie'}});sc.add(me.g);
-window.step=(t,moving,head)=>{for(let i=0;i<t*30;i++){animDog(me,1/30,moving,0);animDog(other,1/30,moving,0);if(head!=null)setHeading(me,Math.cos(head),-Math.sin(head),1/30)}r.render(sc,cam);return r.domElement.toDataURL()};
-window.ok=()=>!!me.weesky;
-// live preview: walks for 4 s, then stops (sits after 2.4 s, lies down after 14 s)
-let T=0,last=performance.now();(function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;const mv=(T%30)<4;
-animDog(me,dt,mv,T);animDog(other,dt,mv,T);r.render(sc,cam);requestAnimationFrame(loop)})(last);
+const cam=new THREE.PerspectiveCamera(35,1,.1,100);
+function size(){const w=cv.clientWidth,h=cv.clientHeight;r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+const me=buildDog({breed:'husky',look:{collar:'#2d55e8',harness:'#c8202b'}});sc.add(me.g);
+// (1) 회전·확대: 앱이 카메라를 놓은 뒤, 렌더 직전에 view.update() 한 번
+const view=WeeskyView.orbit({element:cv,camera:cam,target:()=>me.g.position.clone().setY(me.g.position.y+.65)});
+// (2) 동작 버튼: '걷기/트롯/달리기'를 고르면 moving 을 켜고, 나머지는 끕니다
+let forced='',moving=false;
+const bar=WeeskyView.motionBar(document.getElementById('bar'),()=>me,{onPick:id=>{forced=id;moving=(id==='walk'||id==='trot'||id==='gallop')}});
+window.me=me;window.view=view;window.bar=bar;
+let last=performance.now();(function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ animDog(me,dt,moving,now/1000);
+ cam.position.set(1.2,1.5,4.2);cam.lookAt(0,.65,0);   // 앱이 평소에 하는 카메라 배치 (예시)
+ view.update();r.render(sc,cam);requestAnimationFrame(loop)})(last);
 </script>

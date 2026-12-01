@@ -40,7 +40,8 @@
     if (!W.match(p)) return d;
     var L = Object.assign({}, norm(p)), coat = p.coat || '';
     d.weeskyLoading = true;
-    window.loadWeesky(W.base + 'weesky.glb', function (w) {
+    var V = W.ver ? '?v=' + W.ver : '';   // DogEarth: 캐시 갱신용
+    window.loadWeesky(W.base + 'weesky.glb' + V, function (w) {
       if (d.disposed) return;
       // hide the procedural dog, keep everything else (shadow, labels...) that the app put in d.g
       d.g.children.forEach(function (c) { if (c.children && c.children.length && !c.userData.keep) c.visible = false; });
@@ -48,7 +49,7 @@
       w.setLook(L, coat);
       d.weesky = w; d.weeskyLoading = false;
       if (W.onReady) W.onReady(d, p);
-    }, { mask: W.base + 'weesky_mask.png', height: W.height, acc: { glb: W.base + 'weesky_acc.glb', press: W.base + 'weesky_press.json' } });
+    }, { mask: W.base + 'weesky_mask.png' + V, height: W.height, acc: { glb: W.base + 'weesky_acc.glb' + V, press: W.base + 'weesky_press.json' + V } });
     // the app can restyle without rebuilding: d.setLook(look, coat)
     d.setLook = function (look, c) { L = Object.assign({}, look || {}); coat = c || ''; if (d.weesky) d.weesky.setLook(L, coat); };
     return d;

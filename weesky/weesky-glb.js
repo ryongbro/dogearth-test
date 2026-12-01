@@ -1,14 +1,16 @@
 /* Weesky GLB adapter for dogearth  (three.js r128 + examples/js/loaders/GLTFLoader.js)
  *
- *   loadWeesky('weesky_rig.glb', d => { scene.add(d.g); d.setLook(dog.look, dog.coat); }, { mask: 'weesky_mask.png' })
+ *   loadWeesky('weesky.glb', d => { scene.add(d.g); d.setLook(dog.look, dog.coat); }, { mask: 'weesky_mask.png' })
  *   every frame:  d.update(dt, moving, speed)      // speed in m/s: <1.6 walk, <3.5 trot, else gallop
  *   d.play('sit' | 'lie' | 'stand')   // go to that posture with the real transition
  *   d.play('walk' | 'trot' | 'gallop' | 'wag' | 'alert' | 'idle' | 'sniff')   // loops
+ *   d.update(dt, moving, speed)   // moving: speed (m/s-ish) blends walk -> trot -> gallop smoothly on one stride phase
  *   d.play('pee' | 'poop')   // plays once (~7 s), then returns to automatic   // force a clip; d.play('') returns to automatic
  *   d.setLook(look, coat)  // same look object as dogkit: ear, tail, eye, nose, collar, harness, bandana, scarf, hat
  *
  * Clips: idle walk trot gallop sit_down sit stand_up lie_down lie lie_up sniff pee poop wag alert
- * idle/walk/trot/gallop/sit/stand_up/lie: real dog motion capture (AI4Animation, SIGGRAPH 2018, CC BY-NC 4.0), retargeted
+ * walk/trot/gallop: retargeted from Labrador motion capture in Tencent Robotics X "lifelike-agility-and-play" (MIT licence,
+ *   Copyright (C) 2024 THL A29 Limited, a Tencent company) - ship LICENSE-THIRD-PARTY.txt with the app. Everything else: own work.
  * Model space: +x forward, +y up, +z = dog's right, paws on y = 0.
  */
 (function () {
@@ -74,6 +76,7 @@
       var bones = {}, bindInv = {};
       model.traverse(function (o) { if (o.isBone) bones[o.name.replace(/[._]/g, '')] = o; });
       Object.keys(bones).forEach(function (n) { var q = new Q(); bones[n].getWorldQuaternion(q); bindInv[n] = q.invert(); });
+      var restQ = {}; Object.keys(bones).forEach(function (n) { restQ[n] = bones[n].quaternion.clone(); });
       var modelQ = new Q(); model.getWorldQuaternion(modelQ);
 
       var mixer = new THREE.AnimationMixer(model), acts = {};
@@ -95,7 +98,7 @@
       function hex(h) { var c = new THREE.Color(h); return [c.r * 255, c.g * 255, c.b * 255]; }
       function recolor() {
         if (!cv || !srcData) return;
-        var L = d.look || {}, coat = d.coat || '', eye = L.eye || '', nose = L.nose || '', eyeA = L.eyeR || eye, eyeB = L.eyeL || eye; // 오드아이: 마스크 R=오른쪽 눈(+z), G=왼쪽 눈, B=코
+        var L = d.look || {}, coat = d.coat || '', eye = L.eye || '', nose = L.nose || '', eyeA = L.eyeR || eye, eyeB = L.eyeL || eye; // DogEarth 오드아이: 마스크 R=오른쪽 눈(+z), G=왼쪽 눈, B=코
         if (!coat && !eyeA && !eyeB && !nose) { skinned.material.map = baseMap; skinned.material.needsUpdate = true; return; }
         var x = cv.getContext('2d'), out = x.createImageData(srcData.width, srcData.height), s = srcData.data, o = out.data, m = maskData;
         var ea = eyeA && hex(eyeA), eb = eyeB && hex(eyeB), nc = nose && hex(nose), cc = coat && hex(coat);
@@ -106,7 +109,7 @@
             var w = Math.min(1, Math.max(0, (0.62 - lum) / 0.3)), k = 0.35 + lum * 1.6;
             r = r + (cc[0] * k - r) * w; gg = gg + (cc[1] * k - gg) * w; b = b + (cc[2] * k - b) * w;
           }
-          var ec = mr >= mg ? ea : eb, mm = me; if (ec && mm > 0) { var k2 = 0.45 + lum * 1.3; r += (ec[0] * k2 - r) * mm; gg += (ec[1] * k2 - gg) * mm; b += (ec[2] * k2 - b) * mm; }
+          var ec = mr >= mg ? ea : eb; if (ec && me > 0) { var k2 = 0.45 + lum * 1.3; r += (ec[0] * k2 - r) * me; gg += (ec[1] * k2 - gg) * me; b += (ec[2] * k2 - b) * me; }
           if (nc && mn > 0) { var k3 = 0.5 + lum * 2.2; r += (nc[0] * k3 - r) * mn; gg += (nc[1] * k3 - gg) * mn; b += (nc[2] * k3 - b) * mn; }
           o[i] = r; o[i + 1] = gg; o[i + 2] = b; o[i + 3] = 255;
         }
@@ -146,6 +149,63 @@
 
       // ---------- fitted accessories (accessories GLB skinned to the same skeleton) + fur-press morphs ----------
       var fit = {}, pressIdx = {}, accReady = false;
+      // ---------- cloth that hangs: scarf tails / bandana point follow gravity and swing, instead of being glued to the chest ----------
+      // p: where the hanging part starts (model space), tip: its far end, fall: height over which it takes over from the body
+      var DANGLE = { scarf: { p: [0.300, 0.050, 0.008], tip: [0.262, -0.066, 0], fall: 0.045, len: 0.13 },
+                     bandana: { p: [0.303, 0.022, 0.004], tip: [0.250, -0.092, 0.018], fall: 0.075, len: 0.14, zw: 0.105 } };   // zw: only the middle of the bandana hangs; its corners stay on the shoulders
+      var dangles = [], G1 = new V3(), G2 = new V3(), G3 = new V3(), GQ = new Q(), GQ2 = new Q(), GQ3 = new Q(), GM = new THREE.Matrix4(), GS = new V3(), GV = new V3(), GA = new V3(), GB = new V3(), GC = new V3(), GP = new V3();
+      function makeDangle(geo, bl, il, c) {
+        var par = bones.neck1 || bones.chest, pi = bl.indexOf(par); if (!par) return null;
+        var pinv = pi >= 0 ? il[pi] : skinned.skeleton.boneInverses[skinned.skeleton.bones.indexOf(par)];
+        var P = new V3(c.p[0], c.p[1], c.p[2]), bone = new THREE.Bone(); bone.name = 'dangle';
+        GM.copy(pinv).multiply(new THREE.Matrix4().makeTranslation(P.x, P.y, P.z)); GM.decompose(bone.position, bone.quaternion, bone.scale);   // rest pose under its parent
+        par.add(bone); bl.push(bone); il.push(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z)); var di = bl.length - 1;
+        var pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+        for (var i = 0; i < pos.count; i++) {
+          var u = (P.y - pos.getY(i)) / c.fall; if (u <= 0) continue; u = Math.min(1, u); u = u * u * (3 - 2 * u);
+          if (c.zw) { var zz = Math.min(1, Math.abs(pos.getZ(i) - P.z) / c.zw); u *= 1 - zz * zz; if (u <= 0.001) continue; }
+          var w = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)], tot = w[0] + w[1] + w[2] + w[3] || 1, lo = 0;
+          for (var k = 0; k < 4; k++) { w[k] = w[k] / tot * (1 - u); if (w[k] < w[lo]) lo = k; }
+          var lost = w[lo]; w[lo] = u; var r = 1 - u - lost; if (r > 1e-6) for (var k2 = 0; k2 < 4; k2++) if (k2 !== lo) w[k2] *= (1 - u) / r;
+          sw.setXYZW(i, w[0], w[1], w[2], w[3]); var ix = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)]; ix[lo] = di; si.setXYZW(i, ix[0], ix[1], ix[2], ix[3]);
+        }
+        sw.needsUpdate = true; si.needsUpdate = true;
+        var h0 = new V3(c.tip[0] - P.x, c.tip[1] - P.y, 0).normalize(), n0 = new V3(-h0.y, h0.x, 0); if (n0.x < 0) n0.negate();   // n0: away from the chest
+        var cb = bones.chest || par, ci = skinned.skeleton.bones.indexOf(cb), cq = new Q(); if (ci >= 0) skinned.skeleton.boneInverses[ci].decompose(new V3(), cq, new V3());   // chest: the surface the cloth can rest on
+        return { cb: cb, cq: cq, bone: bone, par: par, q0: bone.quaternion.clone(), p0: bone.position.clone(), s0: bone.scale.clone(), h0: h0, n0: n0, len: c.len, tip: null, prev: new V3(), hw: c.zw ? c.zw + 0.02 : 0.08 };
+      }
+      function dangleStep(dt) {
+        if (!dangles.length) return; var any = false; for (var a = 0; a < dangles.length; a++) if (dangles[a].mesh.visible) any = true;
+        if (!any) return;
+        g.updateWorldMatrix(true, true); dt = Math.min(0.05, Math.max(0.001, dt || 0.016));
+        for (var i = 0; i < dangles.length; i++) {
+          var D = dangles[i]; if (!D.mesh.visible) { D.tip = null; continue; }
+          GM.compose(D.p0, D.q0, D.s0).premultiply(D.par.matrixWorld); GM.decompose(G1, GQ, GS);          // where the hanging part starts now, and how the body carries it
+          var L = D.len * GS.y, dirC = G2.copy(D.h0).applyQuaternion(GQ).normalize();
+          D.cb.matrixWorld.decompose(G3, GQ3, new V3()); GQ3.multiply(D.cq); var nC = G3.copy(D.n0).applyQuaternion(GQ3).normalize(), lim = D.h0.clone().applyQuaternion(GQ3).normalize();   // chest surface as it is turned now
+          if (!D.tip || D.tip.distanceTo(G1) > L * 4) { D.tip = G1.clone().addScaledVector(dirC, L); D.prev.copy(D.tip); }
+          var vx = (D.tip.x - D.prev.x), vy = (D.tip.y - D.prev.y), vz = (D.tip.z - D.prev.z), k = Math.pow(0.90, dt * 60);
+          D.prev.copy(D.tip); D.tip.x += vx * k; D.tip.y += vy * k - 9.8 * GS.y * dt * dt; D.tip.z += vz * k;
+          var dir = D.tip.clone().sub(G1); if (dir.lengthSq() < 1e-10) dir.copy(dirC); dir.normalize();
+          var c = dir.dot(nC); if (c < 0) dir.addScaledVector(nC, -c).normalize();                         // cannot pass through the chest: at most it lies on it
+          var cs = dir.dot(lim); if (cs < 0.17) { dir.addScaledVector(lim, 0.17 - cs + 0.02).normalize(); }   // nor fold right back over itself
+          // fore legs: a leg swung forward under the cloth lifts it (the cloth rides on the leg) instead of coming up through it
+          var need = 0, sc_ = GS.y, hw = D.hw * sc_, rad = 0.05 * sc_, side = GV.crossVectors(lim, nC);
+          for (var s_ = 0; s_ < 2; s_++) {
+            var b0 = bones[s_ ? 'humerusR' : 'humerusL'], b1 = bones[s_ ? 'forearmR' : 'forearmL'], b2 = bones[s_ ? 'carpusR' : 'carpusL']; if (!b0 || !b1 || !b2) continue;
+            GA.setFromMatrixPosition(b0.matrixWorld); GB.setFromMatrixPosition(b1.matrixWorld); GC.setFromMatrixPosition(b2.matrixWorld);
+            for (var q = 0; q <= 8; q++) {
+              var tq = q / 4; if (tq <= 1) GP.copy(GA).lerp(GB, tq); else GP.copy(GB).lerp(GC, tq - 1);
+              GP.sub(G1); var al = GP.dot(lim), bo = GP.dot(nC) + rad, lz = Math.abs(GP.dot(side));
+              if (al > 0.15 * L && al < 1.15 * L && bo > 0 && lz < hw) need = Math.max(need, Math.atan2(bo, al));
+            }
+          }
+          if (need > 0) { need = Math.min(need, 1.35); var cur = Math.atan2(dir.dot(nC), dir.dot(lim)); if (cur < need) dir.copy(lim).multiplyScalar(Math.cos(need)).addScaledVector(nC, Math.sin(need)).normalize(); }
+          D.tip.copy(G1).addScaledVector(dir, L);
+          GQ2.setFromUnitVectors(dirC, dir).multiply(GQ);                                                    // world orientation of the hanging part
+          D.par.matrixWorld.decompose(G2, GQ3, GS); D.bone.quaternion.copy(GQ3.invert()).multiply(GQ2); D.bone.updateMatrixWorld(true);
+        }
+      }
       function hsl(r, g, b) { var mx = Math.max(r, g, b), mn = Math.min(r, g, b); return [mx === 0 ? 0 : (mx - mn) / mx, (0.299 * r + 0.587 * g + 0.114 * b) / 255]; }
       function tint(m, hexc) {
         if (!m.map || !m.map.image) return;
@@ -170,11 +230,18 @@
           ga.scene.traverse(function (o) { if (o.isSkinnedMesh) keep.push(o); });
           keep.forEach(function (o) {
             var nm = o.name.replace(/^acc_/, '').replace(/[_.]\d+$/, '').replace(/_.*$/, '');
-            var sk = new THREE.Skeleton(o.skeleton.bones.map(function (b) { return bones[b.name.replace(/[._]/g, '')]; }), o.skeleton.boneInverses);
+            var bl = o.skeleton.bones.map(function (b) { var k = b.name.replace(/[._]/g, ''); return bones[k] || bones[k.replace(/\d+$/, '')] || bones.spine; });   // older rigs have no spine2: fall back to spine
+            // bind matrices come from the body itself: the items live in the body's model space, and the body's joints may sit
+            // somewhere else than in the rig the item file was exported with (they did move: shoulder blade, shoulder, elbow)
+            var il = bl.map(function (b, i) { var q = skinned.skeleton.bones.indexOf(b); return q >= 0 ? skinned.skeleton.boneInverses[q].clone() : o.skeleton.boneInverses[i].clone(); });
+            var dg = DANGLE[nm] && !/tag/.test(o.name) ? makeDangle(o.geometry, bl, il, DANGLE[nm]) : null;
+            var sk = new THREE.Skeleton(bl, il);
             var mm = o.material; mm.envMapIntensity = 0.6; if (mm.map) mm.map.anisotropy = 4;
             if (!mm.map) { mm.metalness = mm.color.r > 0.5 ? 0.9 : 0; mm.roughness = mm.color.r > 0.5 ? 0.3 : 0.5; }
+            if (/tag/.test(o.name)) { mm.color.setRGB(0.83, 0.62, 0.22); mm.metalness = 1; mm.roughness = 0.28; }
             var m = new THREE.SkinnedMesh(o.geometry, mm); m.name = nm; m.frustumCulled = false; m.visible = false;
-            m.bind(sk, skinned.bindMatrix); skinned.parent.add(m); (fit[nm] = fit[nm] || []).push(m);
+            m.bind(sk, skinned.bindMatrix); skinned.parent.add(m); (fit[nm] = fit[nm] || []).push(m); if (dg) { dg.mesh = m; dangles.push(dg); }
+            if (nm === 'scarf' || nm === 'bandana') mm.side = THREE.DoubleSide;   // thin cloth: both faces are seen
           });
           var go = function () { accReady = true; if (d.look) buildAccessories(d.look); };
           if (!opts.acc.press) return go();
@@ -187,7 +254,15 @@
               pressIdx[k] = gm.morphAttributes.position.length; gm.morphAttributes.position.push(new THREE.Float32BufferAttribute(arr, 3));
               if (gm.morphAttributes.normal) { zn = zn || new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3); gm.morphAttributes.normal.push(zn); }
             }
-            var old = skinned.geometry; skinned.geometry = gm; skinned.updateMorphTargets(); old.dispose(); go();
+            var dict0 = skinned.morphTargetDictionary || {}; for (var nm0 in dict0) { var at0 = gm.morphAttributes.position[dict0[nm0]]; if (at0) at0.name = nm0; if (gm.morphAttributes.normal && gm.morphAttributes.normal[dict0[nm0]]) gm.morphAttributes.normal[dict0[nm0]].name = nm0; }   // keep the model's own morph names (sit/lie correctives are animated by name)
+            for (var kp in pressIdx) gm.morphAttributes.position[pressIdx[kp]].name = 'press_' + kp;
+            var old = skinned.geometry; skinned.geometry = gm;
+            // keep the SAME influences array: the animation mixer is already bound to it (rebuilding it made the sit / lie
+            // corrective morphs stop animating); just grow it for the press morphs
+            var infl = skinned.morphTargetInfluences, dic = skinned.morphTargetDictionary;
+            if (infl && dic) { for (var kq in pressIdx) { while (infl.length <= pressIdx[kq]) infl.push(0); dic['press_' + kq] = pressIdx[kq]; } }
+            else skinned.updateMorphTargets();
+            old.dispose(); go();
           }, go);
         });
       }
@@ -267,13 +342,44 @@
 
       // ---------- state machine (same rules as dogkit's animDog) ----------
       var cur = null, curName = '', lock = 0, still = 0, posture = 'stand', forced = '', goal = '', once = 0;
+      // speed-blended locomotion: walk / trot / gallop run together on one shared stride phase, weighted by speed
+      var LOCO = ['walk', 'trot', 'gallop'], OFF = (opts && opts.gaitOff) || { walk: 0.362, trot: 0.278, gallop: 0.448 };   // stride phase of each clip where the left fore paw reaches furthest
+      var loco = { on: false, w: 0, ph: 0, spd: 1, gw: { walk: 1, trot: 0, gallop: 0 } };
+      function gaitW(s) {
+        var sm = function (a, b, x) { var u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+        var t = sm(1.3, 2.0, s), g = sm(3.0, 4.0, s);
+        return { walk: 1 - t, trot: t * (1 - g), gallop: g };
+      }
+      function locoStart() {
+        if (loco.on) return; loco.on = true;
+        if (cur) { cur.fadeOut(0.3); cur = null; curName = ''; }
+        LOCO.forEach(function (n) { var a = acts[n]; if (a) { a.reset(); a.timeScale = 0; a.setEffectiveWeight(0); a.play(); } });
+      }
+      function locoStop() { loco.on = false; }
+      function locoTick(dt) {
+        var any = loco.on || loco.w > 0.001; if (!any) return;
+        loco.w = Math.max(0, Math.min(1, loco.w + (loco.on ? 1 : -1) * dt / 0.3));
+        var tgt = gaitW(loco.spd), f = 0, k = Math.min(1, dt / 0.25);
+        LOCO.forEach(function (n) { loco.gw[n] += (tgt[n] - loco.gw[n]) * k; var a = acts[n]; if (a) f += loco.gw[n] / a.getClip().duration; });
+        var within = Math.min(1.25, Math.max(0.85, loco.spd / (loco.spd > 3.5 ? 5 : loco.spd > 1.65 ? 2.5 : 1)));
+        loco.ph = (loco.ph + dt * f * within) % 1;
+        LOCO.forEach(function (n) {
+          var a = acts[n]; if (!a) return;
+          a.enabled = true; a.time = ((loco.ph + OFF[n]) % 1) * a.getClip().duration; a.setEffectiveWeight(loco.gw[n] * loco.w);
+        });
+        if (!loco.on && loco.w <= 0) LOCO.forEach(function (n) { var a = acts[n]; if (a) { a.stop(); a.timeScale = 1; } });
+      }
       function play(n, fade) {
         var a = acts[n]; if (!a || cur === a) return;
+        if (loco.on || loco.w > 0) {               // leaving the blended locomotion: fade it out while the new clip fades in
+          locoStop(); if (LOCO.indexOf(n) >= 0) { loco.w = 0; LOCO.forEach(function (m) { var b = acts[m]; if (b) { b.stop(); b.timeScale = 1; } }); }
+          a.reset().setEffectiveWeight(1).fadeIn(fade == null ? 0.3 : fade).play(); cur = a; curName = n; return;
+        }
         a.reset().setEffectiveWeight(1).play(); if (cur) cur.crossFadeTo(a, fade == null ? 0.25 : fade, false);
         cur = a; curName = n;
       }
       var d = {
-        g: g, model: model, mixer: mixer, acts: acts, bones: bones, look: null, coat: '',
+        g: g, model: model, mixer: mixer, acts: acts, bones: bones, look: null, coat: '', dangles: dangles,
         get clip() { return curName; },
         play: function (n) {   // 'sit' | 'lie' | 'stand' walk the dog there through the real transitions
           forced = ''; goal = '';
@@ -286,6 +392,8 @@
           buildOffsets(L); buildAccessories(L); recolor();
         },
         update: function (dt, moving, speed) {
+          for (var rn in offsets) bones[rn].quaternion.copy(restQ[rn]);   // bones a clip does not animate must not keep the previous frame's offset (ear shapes flickered)
+          locoTick(dt);
           mixer.update(dt);
           if (once > 0) { once -= dt; if (once <= 0) { forced = ''; goal = ''; play('idle', 0.3); } }   // pee / poop play once, then back to normal
           if (!forced && lock <= 0 && goal) {
@@ -297,7 +405,7 @@
             if (moving) {
               still = 0;
               if (posture !== 'stand') { play(posture === 'lie' ? 'lie_up' : 'stand_up', 0.2); lock = posture === 'lie' ? 2.3 : 2.2; posture = 'stand'; }
-              else play(speed > 3.5 ? 'gallop' : speed > 1.6 ? 'trot' : 'walk');
+              else { loco.spd = speed || 1; locoStart(); curName = loco.spd > 3.5 ? 'gallop' : loco.spd > 1.65 ? 'trot' : 'walk'; }
             } else {
               still += dt;
               if (posture === 'stand' && still > 2.4) { play('sit_down', 0.25); lock = 2.2; posture = 'sit'; }
@@ -306,7 +414,7 @@
             }
           }
           if (lock > 0) lock -= dt;
-          applyOffsets(); pressApply();
+          applyOffsets(); pressApply(); dangleStep(dt);
         }
       };
       play('idle', 0);

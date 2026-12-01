@@ -186,6 +186,8 @@ function renderMe(){const b=$("pgMe"),d=dogById(ME)||API.list[0];ME=d.id;d.avoid
  b.querySelectorAll("[data-tt]").forEach(x=>x.onclick=()=>{d.tagType=d.tagType===x.dataset.tt?"":x.dataset.tt;save();renderMe()});
  b.querySelectorAll("[data-mu]").forEach(x=>x.onclick=()=>{sv("de.music",music===x.dataset.mu?"":x.dataset.mu);renderMe()});
  $("lookBtn").onclick=()=>openLook(d);$("lostBtn").onclick=()=>lost?toast("지도 위쪽 빨간 띠에서 '찾았어요'를 눌러 끌 수 있어요"):openLost(d);
+ b.insertAdjacentHTML("beforeend",`<div style="text-align:center;margin:18px 0 8px"><button class="btn sec" id="ossBtn" style="font-size:12px;padding:6px 12px;min-height:0">오픈소스·저작권 고지</button></div>`);
+ $("ossBtn").onclick=openOss;
  $("cons").onclick=()=>openConsent(true);$("planNew").onclick=()=>{setTab("map");planStart()};
  if($("xm"))$("xm").onclick=()=>{API.list.forEach((x,i)=>{x.look=Object.assign({},x.look||{},{hat:i%2?"antler":"santa",scarf:"#c8202b"})});save();renderMe();toast("🎅 크리스마스 의상을 입혔어요!")};
  if($("delDog"))$("delDog").onclick=()=>{if(!confirm(`${d.dog} 프로필을 삭제할까요? 이 강아지의 꾸미기·주의사항이 지워집니다.`))return;API.list.splice(API.list.indexOf(d),1);API.setWith(API.with.filter(x=>x!==d.id));save();ME=API.list[0].id;renderMe()};
@@ -198,17 +200,28 @@ let PV=null;
 function pvStart(cv,p){pvStop();const r=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});r.outputEncoding=THREE.sRGBEncoding;r.setPixelRatio(Math.min(2,devicePixelRatio||1));const w=cv.clientWidth||320,h=cv.clientHeight||230;r.setSize(w,h,false);
  const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x8a8070,.95));const dl=new THREE.DirectionalLight(0xffffff,.75);dl.position.set(3,6,4);sc.add(dl);const cm=new THREE.PerspectiveCamera(30,w/h,.1,100);
  PV={r,sc,cm,d:null,rot:.7,drag:null,auto:true,raf:0};pvSet(p);
- cv.onpointerdown=e=>{PV.drag=e.clientX;PV.auto=false;cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(PV&&PV.drag!=null){PV.rot+=(e.clientX-PV.drag)*.012;PV.drag=e.clientX}};cv.onpointerup=()=>{if(PV)PV.drag=null};
- let lt=performance.now();const loop=n=>{if(!PV)return;const dt=Math.min(.05,(n-lt)/1000);lt=n;if(PV.auto)PV.rot+=dt*.6;if(PV.d){PV.d.g.rotation.y=PV.rot;animDog(PV.d,dt,false,n/1000)}PV.r.render(PV.sc,PV.cm);PV.raf=requestAnimationFrame(loop)};PV.raf=requestAnimationFrame(loop)}
-function pvSet(p){if(!PV)return;if(PV.d&&PV.d.setLook&&PV.d.pid===p.id&&PV.d.pbreed===p.breed){PV.d.setLook(p.look||{},p.coat||"");return}if(PV.d){PV.sc.remove(PV.d.g);PV.d.disposed=true}PV.d=buildDog(p);DEX.linFix&&DEX.linFix(PV.d.g);PV.d.pid=p.id;PV.d.pbreed=p.breed;PV.sc.add(PV.d.g);const bb=new THREE.Box3().setFromObject(PV.d.g),c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());PV.d.g.position.sub(new THREE.Vector3(c.x,bb.min.y,c.z));const R=Math.max(sz.x,sz.y,sz.z);PV.cm.position.set(0,sz.y*.75+R*.35,R*2.3);PV.cm.lookAt(0,sz.y*.45,0)}
-function pvStop(){if(PV){if(PV.d)PV.d.disposed=true;cancelAnimationFrame(PV.raf);try{PV.r.dispose();PV.r.forceContextLoss()}catch(e){}PV=null}}
+ if(window.WeeskyView){const ctr=new THREE.Vector3();PV.view=WeeskyView.orbit({element:cv,camera:cm,target:()=>ctr.copy(PV.tgt||ctr),minZoom:.7,maxZoom:4,onChange:()=>{if(PV)PV.auto=false}})}
+ else{cv.onpointerdown=e=>{PV.drag=e.clientX;PV.auto=false;cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(PV&&PV.drag!=null){PV.rot+=(e.clientX-PV.drag)*.012;PV.drag=e.clientX}};cv.onpointerup=()=>{if(PV)PV.drag=null}}
+ let lt=performance.now();const loop=n=>{if(!PV)return;const dt=Math.min(.05,(n-lt)/1000);lt=n;if(PV.auto)PV.rot+=dt*.6;if(PV.d){PV.d.g.rotation.y=PV.rot;if(PV.mov)PV.d.speed=PV.mov;animDog(PV.d,dt,!!PV.mov,n/1000)}PV.cm.position.copy(PV.cp);PV.cm.lookAt(PV.tgt);PV.view&&PV.view.update();PV.r.render(PV.sc,PV.cm);PV.raf=requestAnimationFrame(loop)};PV.raf=requestAnimationFrame(loop)}
+function pvSet(p){if(!PV)return;if(PV.d&&PV.d.setLook&&PV.d.pid===p.id&&PV.d.pbreed===p.breed){PV.d.setLook(p.look||{},p.coat||"");return}if(PV.d){PV.sc.remove(PV.d.g);PV.d.disposed=true}PV.d=buildDog(p);DEX.linFix&&DEX.linFix(PV.d.g);PV.d.pid=p.id;PV.d.pbreed=p.breed;PV.sc.add(PV.d.g);const bb=new THREE.Box3().setFromObject(PV.d.g),c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());PV.d.g.position.sub(new THREE.Vector3(c.x,bb.min.y,c.z));const R=Math.max(sz.x,sz.y,sz.z);PV.cp=new THREE.Vector3(0,sz.y*.75+R*.35,R*2.3);PV.tgt=new THREE.Vector3(0,sz.y*.45,0);PV.cm.position.copy(PV.cp);PV.cm.lookAt(PV.tgt);pvMotions(p)}
+/* 오픈소스·저작권 고지 (MIT 라이선스는 앱과 함께 배포해야 함) */
+function openOss(){DEX.openSheet(`<h3>오픈소스·저작권 고지</h3><div style="font-size:12px;line-height:1.55;color:var(--sub)">
+<b>Weesky 3D 동작</b> — 걷기·트롯·달리기: Tencent Robotics X "lifelike-agility-and-play" 모션캡처 기반 (MIT License)<br>
+<b>소리</b> — 클리커: dnewtonjr, Freesound #231560 (CC0) · 휘슬: "A shepherd whistle" designerschoice, Freesound #829730 (CC BY 4.0)<br>
+<b>지도</b> — MapLibre GL (BSD-3), OpenFreeMap, © OpenStreetMap contributors (ODbL) · <b>3D</b> — three.js (MIT)</div>
+<pre id="ossTxt" style="white-space:pre-wrap;font-size:10.5px;line-height:1.4;background:#f4f5f7;border-radius:12px;padding:10px;max-height:40vh;overflow:auto;margin-top:10px">불러오는 중…</pre>`);
+ fetch("weesky/LICENSE-THIRD-PARTY.txt").then(r=>r.text()).then(t=>{const e=$("ossTxt");if(e)e.textContent=t}).catch(()=>{const e=$("ossTxt");if(e)e.textContent="weesky/LICENSE-THIRD-PARTY.txt"})}
+/* 동작 고르기 (실사 Weesky 미리보기에서만) */
+function pvMotions(p){const box=$("lmv");if(!box)return;const ok=window.WeeskyView&&window.WEESKY&&WEESKY.match(p);if(!ok){box.innerHTML="";box.hidden=true;return}if(box.dataset.on)return;box.dataset.on=1;box.hidden=false;
+ const SPD={walk:1.2,trot:2.6,gallop:4.5};WeeskyView.motionBar(box,()=>PV&&PV.d,{activeColor:"#2D55E8",onPick:id=>{if(!PV)return;PV.mov=SPD[id]||0;if(id&&id!=="pee"&&id!=="poop")PV.auto=false}})}
+function pvStop(){if(PV){if(PV.view)PV.view.dispose();if(PV.d)PV.d.disposed=true;cancelAnimationFrame(PV.raf);try{PV.r.dispose();PV.r.forceContextLoss()}catch(e){}PV=null}}
 $("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")pvStop()});
 const ACC=["#2d55e8","#c0453a","#c8202b","#E0782A","#2fb36d","#1f6f43","#e7a1b0","#141619","#f4efe6","#8e6cc9"];
 const EYES=["#3b2414","#7a4a1f","#c98a2b","#6fa8dc","#a9d3f0","#4f8f4a","#1a1a1a"];
 function openLook(dog){const L=Object.assign({},dog.look||{});let odd=!!(L.eyeL||L.eyeR);let coat=dog.coat||"";const P=()=>({...dog,coat,look:{...L}});
  const ch=(k,opts)=>`<div class="chips">${opts.map(([v,l])=>`<button class="${(L[k]??"")===v||(!L[k]&&v==="")?"on":""}" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
  const sw=(k,cols,none)=>`<div class="sw"><button class="no ${L[k]?"":"on"}" data-k="${k}" data-v="">${none||"없음"}</button>${cols.map(c=>`<button class="${L[k]===c?"on":""}" data-k="${k}" data-v="${c}" style="background:${c}"></button>`).join("")}</div>`;
- const html=()=>`<h3>✨ ${esc(dog.dog)} 꾸미기</h3><canvas class="lookpv" id="lpv"></canvas><div style="font-size:12px;color:var(--sub);text-align:center">손가락으로 돌려 보세요</div><div id="lctl"></div><div class="row"><button class="btn sec" id="lrs">초기화</button><button class="btn" id="lsv">저장</button></div>`;
+ const html=()=>`<h3>✨ ${esc(dog.dog)} 꾸미기</h3><canvas class="lookpv" id="lpv"></canvas><div style="font-size:12px;color:var(--sub);text-align:center">${window.WeeskyView?"한 손가락 회전 · 두 손가락 확대·이동 · 두 번 탭 원위치":"손가락으로 돌려 보세요"}</div><div id="lmv" class="lmv"></div><div id="lctl"></div><div class="row"><button class="btn sec" id="lrs">초기화</button><button class="btn" id="lsv">저장</button></div>`;
  const ctl=()=>`${xmasOn()?`<span class="lab">🎄 크리스마스</span><div class="chips"><button class="${L.hat==="santa"?"on":""}" data-k="hat" data-v="santa">🎅 산타 모자</button><button class="${L.hat==="antler"?"on":""}" data-k="hat" data-v="antler">🦌 루돌프 뿔</button><button class="${L.scarf==="#c8202b"?"on":""}" data-k="scarf" data-v="#c8202b">🧣 빨간 목도리</button><button class="${L.scarf==="#1f6f43"?"on":""}" data-k="scarf" data-v="#1f6f43">🧣 초록 목도리</button></div>`:""}
  <span class="lab">털색</span><div class="sw"><button class="no ${coat?"":"on"}" data-coat="">기본</button>${["#2c2b2a","#5c6168","#f6f4ef","#e8d6b8","#c9733a","#7a4a2b"].map(c=>`<button class="${coat===c?"on":""}" data-coat="${c}" style="background:${c}"></button>`).join("")}</div>
  <span class="lab">귀</span>${ch("ear",[["","기본"],["up","선 귀"],["flop","접힌 귀"],["half","반접힘"],["bat","박쥐 귀"]])}
