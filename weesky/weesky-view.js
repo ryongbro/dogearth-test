@@ -35,7 +35,7 @@
       if (!api.enabled || !changed()) return;
       var t = tgt(), off = cam.position.clone().sub(t), d = off.length(); if (d < 1e-6) return;
       var el0 = Math.asin(Math.max(-1, Math.min(1, off.y / d))), az0 = Math.atan2(off.x, off.z);
-      var e = Math.max(-0.2, Math.min(1.4, el0 + st.pitch)), az = az0 + st.yaw, dd = d / st.zoom;
+      var e = Math.max(0.04, Math.min(1.4, el0 + st.pitch)), az = az0 + st.yaw, dd = d / st.zoom;
       t.add(st.pan);
       cam.position.set(t.x + Math.sin(az) * Math.cos(e) * dd, t.y + Math.sin(e) * dd, t.z + Math.cos(az) * Math.cos(e) * dd);
       cam.lookAt(t); cam.updateMatrixWorld();

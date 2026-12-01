@@ -46,6 +46,13 @@
       // hide the procedural dog, keep everything else (shadow, labels...) that the app put in d.g
       d.g.children.forEach(function (c) { if (c.children && c.children.length && !c.userData.keep) c.visible = false; });
       d.g.add(w.g);
+      // DogEarth: dogkit 바닥 그림자는 y=0.3에 떠 있어 Weesky 몸통을 가로지름 → 발 높이(0)로 내리고 크기를 Weesky에 맞춤
+      d.g.children.forEach(function (c) {
+        if (c.isMesh && c.geometry && c.geometry.type === 'CircleGeometry') {
+          c.position.set(-0.2, 0.004, 0); c.scale.set(1.05, 0.36, 1); c.renderOrder = -1;
+          c.material = c.material.clone(); c.material.polygonOffset = true; c.material.polygonOffsetFactor = -1;
+        }
+      });
       w.setLook(L, coat);
       d.weesky = w; d.weeskyLoading = false;
       if (W.onReady) W.onReady(d, p);
