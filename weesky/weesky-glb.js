@@ -98,7 +98,7 @@
       function hex(h) { var c = new THREE.Color(h); return [c.r * 255, c.g * 255, c.b * 255]; }
       function recolor() {
         if (!cv || !srcData) return;
-        var L = d.look || {}, coat = d.coat || '', eye = L.eye || '', nose = L.nose || '', eyeA = L.eyeR || eye, eyeB = L.eyeL || eye; // DogEarth 오드아이: 마스크 R=오른쪽 눈(+z), G=왼쪽 눈, B=코
+        var L = d.look || {}, coat = d.coat || '', eye = L.eye || '', nose = L.nose || '', eyeA = L.eyeR || eye, eyeB = L.eyeL || eye;   // odd eyes (dogearth): mask R = right eye (+z), G = left eye, B = nose
         if (!coat && !eyeA && !eyeB && !nose) { skinned.material.map = baseMap; skinned.material.needsUpdate = true; return; }
         var x = cv.getContext('2d'), out = x.createImageData(srcData.width, srcData.height), s = srcData.data, o = out.data, m = maskData;
         var ea = eyeA && hex(eyeA), eb = eyeB && hex(eyeB), nc = nose && hex(nose), cc = coat && hex(coat);
