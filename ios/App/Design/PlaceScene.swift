@@ -25,8 +25,9 @@ struct PlaceScene<Dog: View>: View {
                     c.fill(Self.hill(size, y: horizon - h * 0.01, rise: h * 0.045, peak: 0.78), with: .color(sky.middle))
                 }
                 dog
-                    .frame(width: w * 0.62, height: h * 0.3)
-                    .position(x: w * 0.5, y: horizon - h * 0.105)
+                    .frame(width: w * 1.1, height: w * 1.16)
+                    // 발이 가운데 언덕 마루에 닿는 높이.
+                    .position(x: w * 0.5, y: horizon - h * 0.065)
                 Canvas { c, size in
                     let near = Self.hill(size, y: horizon + h * 0.02, rise: h * 0.022, peak: 0.5)
                     c.fill(near, with: .color(sky.near))
@@ -50,7 +51,7 @@ struct PlaceScene<Dog: View>: View {
             let side: CGFloat = i == 0 ? 0 : (i % 2 == 0 ? 1 : -1) * CGFloat((i + 1) / 2) * 0.17
             var path = Path()
             for seg in trail where seg.count > 1 {
-                path.addLines(seg.map { p in
+                path.addSmoothLine(seg.map { p in
                     let near = 0.45 + 0.55 * p.y
                     return CGPoint(x: size.width * (0.5 + side + (p.x - 0.5) * 0.7 * near), y: top + depth * p.y * near)
                 })
@@ -116,7 +117,7 @@ struct PlaceSky {
         let isDay = hour >= 6 && hour < 19
         // 해는 아침에 왼쪽, 저녁에 오른쪽에 있다. 인사말과 겹치지 않게 낮은 곳을 지난다.
         let along = isDay ? (hour - 6) / 13 : (hour >= 19 ? (hour - 19) : hour + 5) / 11
-        light = raining ? nil : CGPoint(x: 0.12 + 0.76 * along, y: 0.42 - 0.09 * sin(.pi * along))
+        light = raining ? nil : CGPoint(x: 0.12 + 0.76 * along, y: 0.36 - 0.08 * sin(.pi * along))
         lightColor = isDay ? Color(hex: "#F6E3B4") : Color(hex: "#DDE3DC").opacity(0.85)
     }
 }

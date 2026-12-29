@@ -112,6 +112,7 @@ extension Dog {
     var segments: [[TrackPoint]] { Self.unpack(routeData) ?? [] }
     var marks: [WalkMark] { Self.unpack(marksData) ?? [] }
     var glyph: [[RouteShape.Point]] { RouteShape.normalized(Self.unpack(glyphData) ?? []) }
+    var hasRoute: Bool { glyph.contains { $0.count > 1 } }
     var sortedPhotos: [Photo] { (photos ?? []).sorted { $0.takenAt < $1.takenAt } }
 
     func postcard(dogs: [Dog]) -> Postcard {

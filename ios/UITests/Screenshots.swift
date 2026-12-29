@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 
 /// 주요 화면을 실제로 눌러 보며 그림으로 남긴다.
@@ -5,9 +6,29 @@ nonisolated final class Screenshots: XCTestCase {
     @MainActor private func launch(_ args: String...) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
+        // 실행기의 시각과 상관없이 밝은 때와 밤을 골라 찍는다.
+        app.launchEnvironment["TZ"] = Self.zone(hour: args.contains("-night") ? 21 : 15)
         app.launchArguments = ["-demo", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"] + args
         app.launch()
         return app
+    }
+
+    private static func zone(hour: Int) -> String {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let shift = (hour - utc.component(.hour, from: .now) + 36) % 24 - 12
+        // Etc/GMT는 부호가 반대다.
+        return shift == 0 ? "Etc/GMT" : "Etc/GMT\(shift > 0 ? "-" : "+")\(abs(shift))"
+    }
+
+    /// 서울숲 둘레를 걷는다.
+    @MainActor private func stroll(_ steps: Range<Int>) {
+        for i in steps {
+            let a = Double(i) / 14 * 2 * .pi
+            let at = CLLocationCoordinate2D(latitude: 37.5444 + 0.00028 * sin(a) * (1 + 0.3 * cos(2 * a)), longitude: 127.0374 + 0.0004 * cos(a))
+            XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: at, altitude: 20, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: .now))
+            sleep(4)
+        }
     }
 
     @MainActor private func shoot(_ name: String) {
@@ -20,6 +41,7 @@ nonisolated final class Screenshots: XCTestCase {
     @MainActor func testFirstMeeting() {
         let app = launch("-empty")
         XCTAssert(app.buttons["우리 강아지 소개하기"].waitForExistence(timeout: 20))
+        sleep(6)
         shoot("01-welcome")
         app.buttons["우리 강아지 소개하기"].tap()
         let name = app.textFields["dog-name"]
@@ -29,26 +51,27 @@ nonisolated final class Screenshots: XCTestCase {
         shoot("02-dog-editor")
         app.buttons["dog-save"].tap()
         XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 5))
-        sleep(2)
+        sleep(6)
         shoot("03-first-day")
     }
 
     @MainActor func testWalkAndTabs() {
         let app = launch()
         XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 20))
-        sleep(2)
+        sleep(10)
         shoot("10-place")
         for (i, tab) in ["기록", "강아지", "친구"].enumerated() {
             app.tabBars.buttons[tab].tap()
-            sleep(3)
+            sleep(8)
             shoot("1\(i + 1)-tab")
         }
         app.tabBars.buttons["산책"].tap()
+        stroll(0..<1)
         app.buttons["start-walk"].tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(boundBy: 1)
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         XCTAssert(app.buttons["end-walk"].waitForExistence(timeout: 10))
-        sleep(8)
+        stroll(0..<13)
         shoot("20-walking")
         app.buttons["end-walk"].tap()
         app.buttons["산책 끝내기"].firstMatch.tap()
@@ -57,6 +80,26 @@ nonisolated final class Screenshots: XCTestCase {
         shoot("21-postcard")
         app.buttons["keep-postcard"].tap()
         XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 10))
+        sleep(4)
         shoot("22-after-walk")
+    }
+
+    @MainActor func testNightAndTools() {
+        let app = launch("-night")
+        XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 20))
+        sleep(10)
+        shoot("30-night")
+        app.buttons["다른 선택"].tap()
+        app.buttons["이거 먹어도 돼요?"].tap()
+        sleep(3)
+        shoot("31-food")
+        app.terminate()
+        let rainy = launch("-rain")
+        XCTAssert(rainy.buttons["설정"].waitForExistence(timeout: 20))
+        sleep(10)
+        shoot("32-rain")
+        rainy.buttons["설정"].tap()
+        sleep(3)
+        shoot("33-settings")
     }
 }

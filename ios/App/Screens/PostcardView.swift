@@ -19,9 +19,12 @@ struct PostcardCard: View {
                 } else {
                     Theme.pine
                 }
-                RouteLine(segments: walk.glyph)
-                    .stroke(Theme.brass, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                    .padding(44)
+                let line = StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
+                if walk.hasRoute {
+                    RouteLine(segments: walk.glyph).stroke(Theme.brass, style: line).padding(44)
+                } else if photo == nil {
+                    HorizonLine().stroke(Theme.brass, style: line)
+                }
             }
             .frame(height: 300)
             HStack(alignment: .bottom) {
@@ -32,7 +35,7 @@ struct PostcardCard: View {
                 }
                 Spacer(minLength: 12)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(Format.distanceText(walk.distance))
+                    if walk.distance >= 10 { Text(Format.distanceText(walk.distance)) }
                     Text(Format.duration(walk.elapsed))
                 }
                 .font(.system(size: 17, weight: .medium))

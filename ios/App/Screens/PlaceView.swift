@@ -25,7 +25,7 @@ struct PlaceView: View {
         TimelineView(.everyMinute) { t in
             let sky = PlaceSky(date: t.date, weather: app.weather.now, calendar: .current)
             ZStack(alignment: .topLeading) {
-                PlaceScene(date: t.date, weather: app.weather.now, trails: walks.prefix(8).map(\.glyph)) {
+                PlaceScene(date: t.date, weather: app.weather.now, trails: walks.prefix(12).filter(\.hasRoute).prefix(6).map(\.glyph)) {
                     if let dog {
                         DogFigure(look: dog.look(walks: walks, notes: notes, now: t.date), move: move(dog, now: t.date), mood: hasSettled ? .calm : .greet)
                     }
