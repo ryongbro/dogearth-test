@@ -9,7 +9,7 @@
 	<key>UIBackgroundModes</key><array><string>location</string></array>
 	<key>NSSupportsLiveActivities</key><true/>
 	<key>NSLocationWhenInUseUsageDescription</key><string>산책한 길과 거리를 기록하고, 직접 켠 경우에만 고른 친구에게 위치를 보여 줍니다.</string>
-	<key>NSCameraUsageDescription</key><string>산책 사진을 찍고 친구의 QR 초대를 읽습니다.</string>
+	<key>NSCameraUsageDescription</key><string>산책 사진을 찍고, 친구의 QR 초대를 읽고, 음식을 비춰 위험한 것이 있는지 살펴봅니다. 살펴보는 영상은 저장하지 않습니다.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>산책 엽서를 사진 앱에 저장합니다.</string>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>kr.dogearth.app</string><key>CFBundleURLSchemes</key><array><string>dogearth</string></array></dict></array>

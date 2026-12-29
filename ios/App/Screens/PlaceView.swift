@@ -10,6 +10,7 @@ struct PlaceView: View {
     @Query private var walks: [Walk]
     @Query private var notes: [CareNote]
     @State private var showSettings = false
+    @State private var showFood = false
     @State private var hasArrived = false
 
     init() {
@@ -45,6 +46,7 @@ struct PlaceView: View {
             withAnimation(reduceMotion ? nil : .spring(duration: 1.1, bounce: 0.25).delay(0.15)) { hasArrived = true }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showFood) { FoodView() }
     }
 
     private func header(_ dog: Dog, sky: PlaceSky, now: Date) -> some View {
@@ -79,6 +81,7 @@ struct PlaceView: View {
                         }
                     }
                 }
+                Button("이거 먹어도 돼요?", systemImage: "fork.knife") { showFood = true }
                 Button("오늘은 쉬어 갈래요") { app.noteToday(.rest) }
                 Button("기록 없이 다녀왔어요") { app.noteToday(.walkedWithoutApp) }
             } label: {
