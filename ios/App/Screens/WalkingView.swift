@@ -17,6 +17,8 @@ struct WalkingView: View {
     @Query private var notes: [CareNote]
     @State private var look: DogLook?
     @State private var camera = MapCameraPosition.userLocation(fallback: .automatic)
+    /// 사용자가 지도를 직접 움직이면 따라가기를 멈춘다.
+    @State private var isFollowing = true
     @State private var isConfirmingEnd = false
     @State private var showShare = false
     @State private var showCamera = false
@@ -42,7 +44,23 @@ struct WalkingView: View {
                 }
             }
             .mapStyle(.standard(elevation: .flat, pointsOfInterest: .including([.park, .animalService]), showsTraffic: false))
-            .mapControls { MapUserLocationButton() }
+            .mapControls { MapCompass() }
+            .overlay(alignment: .topTrailing) {
+                if !isFollowing {
+                    Button("내 위치로", systemImage: "location") {
+                        isFollowing = true
+                        follow(s.latest)
+                    }
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 48, height: 48)
+                    .background(Theme.surface, in: .circle)
+                    .padding(12)
+                }
+            }
+            .onChange(of: s.latest, initial: true) { if isFollowing { follow(s.latest) } }
+            .onChange(of: camera.positionedByUser) { if camera.positionedByUser { isFollowing = false } }
             .safeAreaInset(edge: .top) { banner }
             .safeAreaInset(edge: .bottom) { panel(s) }
             .sheet(isPresented: $showShare) { ShareLocationView() }
@@ -51,6 +69,12 @@ struct WalkingView: View {
             .onAppear { look = app.walkingDogs.first?.look(walks: walks, notes: notes) }
             .sensoryFeedback(.success, trigger: s.marks.count)
         }
+    }
+
+    /// 걸은 길의 모양이 보일 만큼 가까이 본다.
+    private func follow(_ p: TrackPoint?) {
+        guard let p else { return }
+        withAnimation(.easeInOut(duration: 0.8)) { camera = .camera(MapCamera(centerCoordinate: p.coordinate.cl, distance: 700)) }
     }
 
     /// 최근 몇 초 안에 새 위치가 왔으면 걷는 것으로 본다. 서 있을 때는 위치가 오지 않는다.

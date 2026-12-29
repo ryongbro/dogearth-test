@@ -33,7 +33,7 @@ struct PlaceView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let dog { header(dog, sky: sky, now: t.date) }
                     Spacer()
-                    footer
+                    footer(sky)
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 12)
@@ -68,7 +68,7 @@ struct PlaceView: View {
         .foregroundStyle(sky.text)
     }
 
-    private var footer: some View {
+    private func footer(_ sky: PlaceSky) -> some View {
         HStack(spacing: 12) {
             Button("산책 시작") { app.startWalk() }
                 .buttonStyle(.lead)
@@ -89,7 +89,7 @@ struct PlaceView: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Theme.ivory)
                     .frame(width: 60, height: 60)
-                    .background(Theme.pine.opacity(0.75), in: .circle)
+                    .background(sky.isDark ? Theme.ivory.opacity(0.2) : Theme.pine.opacity(0.75), in: .circle)
             }
             .accessibilityLabel("다른 선택")
         }

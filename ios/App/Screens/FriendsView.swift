@@ -154,7 +154,7 @@ private struct FriendMap: View {
 
     var body: some View {
         let shown = app.sharing.friends.compactMap { f in app.sharing.locations[f.id].map { (f, $0) } }
-        Map {
+        Map(bounds: MapCameraBounds(minimumDistance: 900)) {
             UserAnnotation()
             ForEach(shown, id: \.0.id) { f, l in
                 if let p = l.position {

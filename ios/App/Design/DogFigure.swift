@@ -23,18 +23,23 @@ struct DogFigure: View {
 struct DogStill: View {
     var look: DogLook
     var move = DogMove.sit
+    /// 그림 둘레의 여백이 넓어 작은 칸에서는 키워서 보인다.
+    private static let zoom = 1.6
+    private struct Request: Equatable { var look: DogLook, size: CGSize }
     @State private var image: CGImage?
     @Environment(\.displayScale) private var scale
 
     var body: some View {
         GeometryReader { g in
             ZStack {
-                if let image { Image(decorative: image, scale: scale).resizable().scaledToFit() }
+                if let image { Image(decorative: image, scale: scale).resizable().scaledToFit().frame(width: g.size.width * Self.zoom, height: g.size.height * Self.zoom) }
             }
             .frame(width: g.size.width, height: g.size.height)
-            .task(id: look) {
+            .clipped()
+            .task(id: Request(look: look, size: g.size)) {
+                guard g.size.width > 0, g.size.height > 0 else { return }
                 image = await DogSnapshot.image(breed: look.breed.id, months: Int(look.months), sex: look.isMale ? .male : .female, coat: look.coat, tailRest: look.tailRest,
-                                                move: move, width: Int(g.size.width * scale), height: Int(g.size.height * scale))
+                                                move: move, width: Int(g.size.width * Self.zoom * scale), height: Int(g.size.height * Self.zoom * scale))
             }
         }
         .accessibilityHidden(true)

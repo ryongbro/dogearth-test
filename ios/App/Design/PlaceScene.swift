@@ -27,7 +27,7 @@ struct PlaceScene<Dog: View>: View {
                 dog
                     .frame(width: w * 1.1, height: w * 1.16)
                     // 발이 가운데 언덕 마루에 닿는 높이.
-                    .position(x: w * 0.5, y: horizon - h * 0.065)
+                    .position(x: w * 0.5, y: horizon - h * 0.078)
                 Canvas { c, size in
                     let near = Self.hill(size, y: horizon + h * 0.02, rise: h * 0.022, peak: 0.5)
                     c.fill(near, with: .color(sky.near))

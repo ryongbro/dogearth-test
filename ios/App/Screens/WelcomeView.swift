@@ -53,8 +53,10 @@ struct DogEditor: View {
         Form {
             Section {
                 DogFigure(look: DogLook(name: trimmed.isEmpty ? "강아지" : trimmed, breed: breed, months: shownMonths, coatIndex: coatIndex, isMale: isMale, tailRest: tailRest))
+                    .frame(width: 290, height: 290)
                     .frame(height: 170)
                     .frame(maxWidth: .infinity)
+                    .clipped()
                     .listRowBackground(Color(hex: "#A9C4C9"))
             }
             Section {
