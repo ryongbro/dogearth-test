@@ -13,8 +13,10 @@ public struct DogMesh: Sendable {
     public struct Eye: Sendable { public var side = 1.0, p = V3.zero, yaw = 0.0, r = 0.01; var world = V3.zero }
     /// 귀 하나. colors의 w는 털 길이
     public struct Ear: Sendable { public var side = 1.0, at = V3.zero, positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], colors: [SIMD4<Float>] = [], indices: [UInt32] = [] }
+    /// 목줄 자리: 목뼈(neck1) 기준 앞뒤 x, 위아래 y, 세로·가로 반지름
+    public struct Collar: Sendable { public var x = 0.04, y = 0.0, ry = 0.06, rz = 0.05 }
     public struct Look: Sendable {
-        public var H = 0.5, headSize = 0.1, noseX = 0.1, noseWide = 1.0, nose = V3.zero, eye = "#5a3a20", flop = false, eyes: [Eye] = [], ears: [Ear] = [], neckL = 0.1, neckR = 0.12
+        public var H = 0.5, headSize = 0.1, noseX = 0.1, noseWide = 1.0, nose = V3.zero, eye = "#5a3a20", flop = false, eyes: [Eye] = [], ears: [Ear] = [], collar = Collar()
         var noseWorld = V3.zero
     }
 
@@ -61,17 +63,18 @@ public struct DogMesh: Sendable {
         func cap(_ a: V3, _ e: V3, _ ra: Double, _ rb: Double, _ j: (String, String), _ k: Double, _ zs: Double, _ tag: Tag, _ fur: Double = 1) {
             P.append(Cone(a: a, b: e, ra: ra * H, rb: rb * H, j0: idx(j.0), j1: idx(j.1), k: k * H, zs: zs, tag: tag, fur: fur, leg: 0)) }
         func at(_ x: Double, _ yy: Double, _ z: Double = 0) -> V3 { V3(x * H, yy * H, z * H) }
-        let w = b.w, dep = br.depth * (1 + 0.06 * y), th = (1 + 0.38 * y) * (0.75 + 0.25 * w), belly = 1 + 0.14 * y
+        let w = b.w, dep = br.depth * (1 + 0.06 * y), fl = min(br.fluff, 0.05), belly = 1 + 0.14 * y
+        let wide = (1.16 + min(fl, 0.04) * 9) * (w > 1.3 ? 0.84 : 1), ruff = 1.1 + fl * 12, thick = 1.14 + fl * 7, th = (1 + 0.38 * y) * (0.75 + 0.25 * w) * thick   // 털에 덮인 몸통·목·다리의 두께
         let tx = o.bones[2].p.x / H, px = o.pivot.x / H, hx = o.hip.x / H, top = 0.985
-        cap(at(px + 0.05, top - dep * 0.52), at(tx + 0.02, top - dep * 0.48), dep * 0.455, dep * 0.46, ("thorax", "thorax"), 0.05, 0.62 * w, .body)
-        cap(at(tx + 0.02, top - dep * 0.48), at(hx + 0.06, top - 0.185), dep * 0.43 * belly, 0.152, ("thorax", "lumbar"), 0.05, 0.72 * w, .body)
-        cap(at(hx + 0.1, top - 0.17), at(hx - 0.045 * br.len, top - 0.19), 0.15, 0.142, ("lumbar", "pelvis"), 0.05, 0.82 * w, .body)
-        cap(at(px + 0.12, top - dep * 0.66), at(px + 0.14, top - dep * 0.42), 0.105, 0.11, ("thorax", "thorax"), 0.06, 0.95 * w, .chest)
+        cap(at(px + 0.05, top - dep * 0.52), at(tx + 0.02, top - dep * 0.48), dep * 0.455, dep * 0.46, ("thorax", "thorax"), 0.05, 0.62 * w * wide, .body)
+        cap(at(tx + 0.02, top - dep * 0.48), at(hx + 0.06, top - 0.185), dep * 0.43 * belly, 0.152, ("thorax", "lumbar"), 0.05, 0.70 * w * wide, .body)
+        cap(at(hx + 0.1, top - 0.17), at(hx - 0.045 * br.len, top - 0.19), 0.15, 0.142, ("lumbar", "pelvis"), 0.05, 0.80 * w * wide, .body)
+        cap(at(px + 0.12, top - dep * 0.66), at(px + 0.14, top - dep * 0.42), 0.105, 0.11, ("thorax", "thorax"), 0.07, 0.80 * w * wide, .chest)
         // 목·머리
         let hs = b.head, headBone = o.bones[idx("head")], mid = o.bones[idx("neck2")].p, HH = ("head", "head")
         func hd(_ x: Double, _ yy: Double, _ z: Double) -> V3 { headBone.B.world(headBone.p, V3(x * H, yy * H, z * H)) }
-        cap(o.c7, mid, 0.125, 0.108, ("thorax", "neck1"), 0.06, 0.9, .neck, 1.35); cap(mid, o.head, 0.108, hs * 0.44, ("neck1", "neck2"), 0.05, 0.92, .neck, 1.35)
-        cap(at(px + 0.01, top - 0.085), mid, 0.075, 0.085, ("thorax", "neck1"), 0.07, 0.95, .neck, 1.2)
+        cap(o.c7, mid, 0.128 * ruff, 0.112 * ruff, ("thorax", "neck1"), 0.08, 0.92, .neck, 1.35); cap(mid, o.head, 0.112 * ruff, hs * (0.40 + 0.07 * ruff), ("neck1", "neck2"), 0.05, 0.95, .neck, 1.35)
+        cap(at(px + 0.01, top - 0.085), mid, 0.08 * ruff, 0.088 * ruff, ("thorax", "neck1"), 0.08, 0.95, .neck, 1.2)
         // 머리: 머리통, 눈썹뼈, 광대, 콧등, 윗입술, 아래턱(단위는 머리 크기 hs)
         let e9 = (b.snout + hs * 0.5) / hs, flat = b.snout / hs < 0.3
         func hc(_ a: V3, _ e: V3, _ r1: Double, _ r2: Double, _ k: Double, _ zs: Double, _ tag: Tag, _ fur: Double) {
@@ -86,9 +89,9 @@ public struct DogMesh: Sendable {
             for s in [-1.0, 1] { hc(V3(0.40, -0.15, s * 0.15), V3(0.56, -0.12, s * 0.075), 0.155, 0.13, 0.012, 1, .muzzle, 0.1) }
             hc(V3(0.28, -0.29, 0), V3(0.55, -0.255, 0), 0.14, 0.095, 0.006, 1.6, .jaw, 0.1)
         } else {
-            hc(V3(0.44, 0.01, 0), V3(e9 - 0.125, -0.015, 0), 0.20, 0.118, 0.03, 0.98, .muzzle, 0.12)
-            for s in [-1.0, 1] { hc(V3(0.52, -0.10, s * 0.075), V3(e9 - 0.135, -0.085, s * 0.045), 0.115, 0.088, 0.014, 1, .muzzle, 0.1) }
-            hc(V3(0.28, -0.25, 0), V3(e9 - 0.20, -0.195, 0), 0.125, 0.062, 0.005, 1.18, .jaw, 0.1)
+            hc(V3(0.44, 0.01, 0), V3(e9 - 0.125, -0.015, 0), 0.222, 0.138, 0.03, 1, .muzzle, 0.12)
+            for s in [-1.0, 1] { hc(V3(0.52, -0.10, s * 0.075), V3(e9 - 0.135, -0.085, s * 0.045), 0.128, 0.10, 0.014, 1, .muzzle, 0.1) }
+            hc(V3(0.28, -0.25, 0), V3(e9 - 0.20, -0.195, 0), 0.135, 0.072, 0.005, 1.22, .jaw, 0.1)
         }
         // 다리
         for i in 0..<4 {
@@ -96,11 +99,11 @@ public struct DogMesh: Sendable {
             func C(_ a: V3, _ e: V3, _ ra: Double, _ rb: Double, _ j0: Int, _ j1: Int, _ k: Double, _ zs: Double, _ tag: Tag, _ fur: Double) {
                 P.append(Cone(a: a, b: e, ra: ra * H, rb: rb * H, j0: j0, j1: j1, k: k * H, zs: zs, tag: tag, fur: fur, leg: i + 1)) }
             if f {
-                C(q[0].mixed(q[1], 0.25), q[1], 0.075, 0.078, N[0], N[0], 0.06, 0.7 * w, .up, 0.9); C(q[1], q[2], 0.078 * th, 0.05 * th, N[1], N[1], 0.045, 0.85, .up, 0.7)
+                C(q[0].mixed(q[1], 0.25), q[1], 0.075, 0.078, N[0], N[0], 0.06, 0.7 * w * wide, .up, 0.9); C(q[1], q[2], 0.078 * th, 0.05 * th, N[1], N[1], 0.045, 0.85, .up, 0.7)
                 C(q[2], q[3], 0.046 * th, 0.031 * th, N[2], N[2], 0.022, 1, .low, 0.35); C(q[3], q[4], 0.031 * th, 0.03 * th, N[3], N[3], 0.016, 1, .low, 0.25)
             } else {
-                C(q[0].mixed(q[1], 0.05), q[1], 0.13, 0.067 * (1 + 0.1 * y), N[0], N[0], 0.055, 0.72 * w, .up, 0.9)
-                C(V3(q[0].x - 0.1 * H, q[0].y - 0.02 * H, q[0].z), q[1].mixed(q[2], 0.42), 0.088, 0.044 * th, N[0], N[1], 0.05, 0.75 * w, .up, 1)
+                C(q[0].mixed(q[1], 0.05), q[1], 0.13, 0.067 * (1 + 0.1 * y), N[0], N[0], 0.055, 0.72 * w * wide, .up, 0.9)
+                C(V3(q[0].x - 0.1 * H, q[0].y - 0.02 * H, q[0].z), q[1].mixed(q[2], 0.42), 0.088, 0.044 * th, N[0], N[1], 0.05, 0.75 * w * wide, .up, 1)
                 C(q[1], q[2], 0.058 * th, 0.028 * th, N[1], N[1], 0.025, 1, .low, 0.4); C(q[2], q[3], 0.029 * th, 0.029 * th, N[2], N[2], 0.016, 1, .low, 0.25)
             }
             let pr = 0.034 * th, end = q[f ? 4 : 3], T = L.toe
@@ -173,7 +176,7 @@ public struct DogMesh: Sendable {
 
     private mutating func paint(_ P: [Cone], _ d: Dog) {
         let b = d.body, H = b.H, br = d.br, y = b.y, o = d.frame, hs = b.head, mk = br.mark, grey = b.old * 0.75, top = 0.985, dep = br.depth * (1 + 0.06 * y), px = o.pivot.x / H
-        let c0 = DogMesh.hex(br.colors[0]), c1 = DogMesh.hex(br.colors[1]), c2 = DogMesh.hex(br.colors[2]), hb = o.bones.first { $0.name == "head" }!
+        let c0 = DogMesh.hex(br.colors[0]), c1 = DogMesh.hex(br.colors[1]), c2 = DogMesh.hex(br.colors[2]), hb = o.bones.first { $0.name == "head" }!, nk = o.bones.first { $0.name == "neck1" }!
         let n = positions.count; colors.reserveCapacity(n); joints.reserveCapacity(n); weights.reserveCapacity(n)
         var ds = [(Double, Double)](repeating: (0, 0), count: P.count), wt = [Double](repeating: 0, count: o.bones.count)
         for i in 0..<n {
@@ -188,7 +191,8 @@ public struct DogMesh: Sendable {
             for _ in 0..<4 { var mi = -1, mv = 0.0; for a in 0..<wt.count where wt[a] > mv { mi = a; mv = wt[a] }; if mi < 0 { break }; pick.append((mi, mv)); tot += mv; wt[mi] = 0 }
             for (k, q) in pick.enumerated() { ji[k] = UInt16(q.0); jw[k] = Float(q.1 / tot) }
             joints.append(ji); weights.append(jw)
-            let T = bp.tag; var fur = fsum / ws * (br.fluff + 0.008 + 0.012 * y) * H * (T == .tail ? 0.8 : 1)
+            let T: Tag = bp.tag == .chest && nor.x < 0.25 ? .body : bp.tag; var fur = fsum / ws * (br.fluff + 0.008 + 0.012 * y) * H * (T == .tail ? 0.8 : 1)
+            if T == .neck || T == .cheek { fur *= lerp(0.4, 1, smooth(0.012, 0.05, abs(p.minus(nk.p).dot(nk.B.x) - look.collar.x) / H)) }   // 목줄에 눌린 털
             // 무늬
             let X = p.x / H, Y = p.y / H, Z = abs(p.z) / H, r = (DogMesh.noise(X * 26, Y * 26, p.z / H * 26) - 0.5) * 0.05, dx = p.x - hb.p.x, dy = p.y - hb.p.y
             let hx = (dx * hb.B.x.x + dy * hb.B.x.y) / H / hs, hy = (dx * hb.B.y.x + dy * hb.B.y.y) / H / hs, hz = Z / hs, face = T.face, snout = T == .muzzle || T == .jaw
@@ -217,7 +221,7 @@ public struct DogMesh: Sendable {
             if grey > 0 && face { c = c.mixed(V3(0.72, 0.72, 0.72), grey * (snout ? 1 : 0.45)) }
             if face {                                                  // 눈가, 코 둘레, 입술은 털이 짧고 어둡다
                 var bare = 0.0, m1 = 9.0, m2 = 9.0
-                for e in look.eyes { let q = p.minus(e.world).length / e.r; bare = max(bare, smooth(1.5, 1, q)); fur *= smooth(0.95, 2.1, q) }
+                for e in look.eyes { let q = p.minus(e.world).length / e.r; bare = max(bare, smooth(1.32, 0.95, q)); fur *= smooth(0.95, 2.1, q) }
                 let nq = p.minus(look.noseWorld).length / look.headSize; bare = max(bare, smooth(0.17, 0.11, nq) * 0.9); fur *= smooth(0.10, 0.30, nq)
                 for (a, q) in P.enumerated() { if q.tag == .jaw { m1 = min(m1, ds[a].0) } else if q.tag == .muzzle { m2 = min(m2, ds[a].0) } }
                 let lip = hx > 0.40 ? smooth(0.009, 0.002, abs(m1 - m2) / H) * smooth(0.40, 0.50, hx) : 0; bare = max(bare, lip); fur *= 1 - lip
@@ -227,9 +231,16 @@ public struct DogMesh: Sendable {
         }
     }
 
+    /// 목줄: 목 표면을 재서 둘레에 맞춘다
+    private static func collar(_ d: Dog, _ field: (V3) -> Double) -> Collar {
+        let H = d.body.H, n = d.frame.bones.first { $0.name == "neck1" }!, x = d.body.neck * 0.4, f = (d.br.fluff + 0.008) * 0.32 + 0.002
+        func go(_ dy: Double, _ dz: Double) -> Double { var t = 0.0; while t < 0.4 { if field(n.B.world(n.p, V3(x * H, dy * t * H, dz * t * H))) > 0 { break }; t += 0.003 }; return t }
+        let up = go(1, 0), dn = go(-1, 0); return Collar(x: x * H, y: (up - dn) / 2 * H, ry: ((up + dn) / 2 + f) * H, rz: (go(0, 1) + f) * H)
+    }
+
     private static func looks(_ d: Dog, _ field: (V3) -> Double) -> Look {
         let b = d.body, br = d.br, H = b.H, hs = b.head, y = b.y, flat = b.snout / hs < 0.3, head = d.frame.bones.first { $0.name == "head" }!, e9 = (b.snout + hs * 0.5) / hs; var l = Look()
-        l.H = H; l.headSize = hs * H; l.noseX = (b.snout + hs * 0.5) * H; l.noseWide = br.mark == "mask" ? 1.25 : 1; l.eye = br.eye ?? l.eye; l.flop = br.ear == "flop"; l.neckL = b.neck * H; l.neckR = (0.121 + br.fluff * 0.45 + 0.02 * y) * H
+        l.H = H; l.headSize = hs * H; l.noseX = (b.snout + hs * 0.5) * H; l.noseWide = br.mark == "mask" ? 1.25 : 1; l.eye = br.eye ?? l.eye; l.flop = br.ear == "flop"; l.collar = collar(d, field)
         func world(_ q: V3) -> V3 { head.B.world(head.p, q.times(hs * H)) }
         // 머리 안에서 밖으로 나아가 표면을 만나는 자리
         func ray(_ o: V3, _ dir: V3) -> (V3, V3) { let D = dir.unit; var t = 0.0; for _ in 0..<400 { if field(world(o.plus(D, t))) > 0 { break }; t += 0.004 }; return (o.plus(D, t), D) }
@@ -244,7 +255,7 @@ public struct DogMesh: Sendable {
     private static func ear(_ s: Double, _ br: BreedDef, _ b: DogBody) -> Ear {
         let flop = br.ear == "flop", H = b.H, hs = b.head * H, L = hs * (flop ? 0.60 : 0.56) * pow(br.earS, 0.7) * (1 - (flop ? 0 : 0.22) * b.y), U = 12, V = 14, round = !flop && br.earS > 1.3
         let c0 = hex(br.colors[0]), c1 = hex(br.colors[1]), c2 = hex(br.colors[2])
-        let back = br.mark == "saddle" ? c0.mixed(c2, 0.8) : br.mark == "mask" ? c0.mixed(c2, 0.3) : flop ? c0.times(br.colors[0] > "#f" ? 0.95 : 0.78) : c0
+        let back = br.mark == "saddle" ? c0.mixed(c2, 0.8) : br.mark == "mask" ? c0.mixed(c2, 0.3) : flop ? c0.times(br.colors[0] > "#f" ? 0.95 : 0.68) : c0
         let inner = c1.mixed(c0, 0.25).mixed(V3(0.62, 0.36, 0.30), 0.32), long = (flop ? 0.30 : 0.12) * (br.fluff + 0.006) * H
         var e = Ear(), pos: [V3] = [], nor = [V3](repeating: .zero, count: 2 * (U + 1) * (V + 1))
         e.side = s; e.at = V3(hs * (flop ? 0.13 : 0.10), hs * (flop ? 0.30 : 0.33), s * hs * (flop ? 0.335 : 0.235))

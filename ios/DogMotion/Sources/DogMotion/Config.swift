@@ -40,7 +40,7 @@ struct RigDef: Decodable {
 struct StepStyle: Decodable {
     /// 총총걸음에서만 쓰는 값
     struct Trot: Decodable { let freq, duty, lag, speed, tail, neck: Double? }
-    let trot: Trot?, neck: Double?, headP: Double?
+    let trot: Trot?, neck: Double?, headP: Double?, carry: Double?, tail: [Double]?
     var tf: [Double]?, th: [Double]?, lag: Double?, freq: Double?, duty: Double?, lift: Double?, fold: Double?, arc: Double?, bob: Double?, sway: Double?, roll: Double?, yaw: Double?, toe: Double?, speed: Double?
 }
 

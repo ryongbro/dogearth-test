@@ -118,7 +118,7 @@ public final class Dog {
         if body.old != 0 { q.v[.neck] -= 7 * body.old; sp *= 1 - 0.22 * body.old }
         if body.months < 2.5 { sp *= 0.8 }
         if let z = br.step, let z2 = z.trot, sp > 0, mood != .alert, mood != .fear {        // 총총 뛸 때만 꼬리가 뒤로 뻗고, 움직일 때 머리를 낮추는 개체
-            let k = clamp(gw[1] + gw[2], 0, 1); if mood == .calm { q.v[.tl] = max(q.v[.tl], (z2.tail ?? 0) * k) }
+            let k = clamp(gw[1] + gw[2], 0, 1); if mood == .calm { q.v[.tl] = max(q.v[.tl], (z2.tail ?? 0) * k + (z.carry ?? 0) * gw[0]) }
             q.v[.neck] += (z.neck ?? 0) * gw[0] + (z2.neck ?? 0) * gw[1]; q.v[.headP] += (z.headP ?? 0) * (1 - gw[2])
         }
         if mood == .fear { sp *= 0.85 }

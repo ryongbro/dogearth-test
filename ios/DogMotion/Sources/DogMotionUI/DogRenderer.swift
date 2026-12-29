@@ -98,7 +98,7 @@ final class DogRenderer {
             let sd = Float(s.look.ears[i].side), t = Float(o.ears[i].turn), fl = Float(o.ears[i].flap), back = max(0, -t), up = max(0, t), at = s.look.ears[i].at.float
             let rx: Float, ry: Float, rz: Float
             if s.look.flop { rx = -sd * (0.16 + up * 0.22 + fl * 0.012); ry = -sd * (0.25 + t * 0.3); rz = -t * 0.22 + 0.08 }
-            else { rx = sd * (0.2 + back * 0.5); ry = -sd * (0.5 - t * 0.28 + back * 0.55); rz = 0.16 + back * 1.15 - up * 0.12 + fl * 0.01 }
+            else { rx = sd * (0.2 + back * 0.28); ry = -sd * (0.5 - t * 0.28 + back * 0.55); rz = 0.16 + back * 0.8 - up * 0.12 + fl * 0.01 }
             let place = head * .move(at.x, at.y, at.z) * .turn(SIMD3(0, 1, 0), ry), m = place * .turn(SIMD3(1, 0, 0), rx) * .turn(SIMD3(0, 0, 1), rz)
             coat(enc, e, [m], min(layers, 7))
         }
@@ -136,8 +136,8 @@ final class DogRenderer {
         for sd: Float in [-1, 1] { draw(enc, ball, at(head, SIMD3(N.x + 0.052 * hs, N.y - 0.004 * hs, sd * 0.038 * wide * hs), SIMD3(0.020, 0.017, 0.022) * hs), color("#050303")) }
         if o.mouth > 0.15 { draw(enc, ball, at(jaw, SIMD3((nx - hs * 0.12) * 0.48, hs * 0.085, 0), SIMD3((nx - hs * 0.13) * 0.42, hs * 0.024, hs * 0.08)), color("#d9787f"), gloss: 0.1) }
         if let collar {
-            let neck = bone("neck1"), a = Float(L.neckL) * 0.4, R = Float(L.neckR)
-            draw(enc, ring, neck * .move(a, 0, 0) * .turn(Y, .pi / 2) * .scale(R, R * 1.05, 0.1 * H), color(collar), gloss: 0.05); draw(enc, ball, at(neck, SIMD3(a, -R * 1.05 - 0.024 * H, 0), SIMD3(0.006, 0.022, 0.022) * H), color("#f0c243"), gloss: 0.5)
+            let neck = bone("neck1"), c = L.collar, a = Float(c.x), b = Float(c.y), ry = Float(c.ry), rz = Float(c.rz)
+            draw(enc, ring, neck * .move(a, b, 0) * .turn(Y, .pi / 2) * .scale(rz, ry, 0.2 * H), color(collar), gloss: 0.05); draw(enc, ball, at(neck, SIMD3(a + 0.01 * H, b - ry - 0.012 * H, 0), SIMD3(0.006, 0.022, 0.022) * H), color("#f0c243"), gloss: 0.5)
         }
     }
 

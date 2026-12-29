@@ -102,8 +102,9 @@ extension Dog {
             let nx = (b.snout + b.head * 0.5) * H, drop = (0.012 + 0.008 * noise(5, 3)) * H + 0.035 * H - c7.y - nx * sin(hp)
             na = lerp(na, asin(clamp(drop / nl, sniff[3], 0.9)), snf)
         }
-        let cv = lerp(9, sniff[2], snf) * deg, B1 = Basis(yaw: lerp(yT, hy, 0.35), pitch: na - cv, roll: rollT * 0.6 + hr * 0.3), n2 = B1.world(c7, V3(nl * 0.5, 0, 0))
-        let B2 = Basis(yaw: lerp(yT, hy, 0.7), pitch: na + cv, roll: hr * 0.6), hd = B2.world(n2, V3(nl * 0.5, 0, 0)), Bh = Basis(yaw: hy, pitch: hp, roll: hr)
+        let cv = lerp(9, sniff[2], snf) * deg, hold = go * 0.85 * ((c7.x - o.x) * sy0 + (c7.z - o.z) * cy) / nl      // 목이 몸통의 좌우 흔들림도 덜어 낸다
+        let B1 = Basis(yaw: lerp(yT, hy, 0.35) + hold, pitch: na - cv, roll: rollT * 0.6 + hr * 0.3), n2 = B1.world(c7, V3(nl * 0.5, 0, 0))
+        let B2 = Basis(yaw: lerp(yT, hy, 0.7) + hold, pitch: na + cv, roll: hr * 0.6), hd = B2.world(n2, V3(nl * 0.5, 0, 0)), Bh = Basis(yaw: hy, pitch: hp, roll: hr)
         put("neck1", c7, B1); put("neck2", n2, B2); put("head", hd, Bh)
         put("jaw", Bh.world(hd, V3(hs * 0.12, -hs * 0.2, 0)), Basis(yaw: hy, pitch: hp - p[.mouth] * (17 + 3 * br_) * deg, roll: hr))
         // 귀의 관성
@@ -115,12 +116,15 @@ extension Dog {
 
         // 꼬리
         let (e0, curl) = tailShape(), n = 7, tl = b.tail * H / Double(n), wide = clamp(1 - p[.tStiff] * 0.3, 0.2, 1) * br.tail.wag
-        let lift = go * (g * 14 + t * 4) * (p[.tl] > -0.5 ? 1 : 0), bs = e0 + pp / deg * p[.tw] + lift + (1 - go) * 2 * noise(4, 0.7) + go * 3 * sin(ph(2) * 2)
+        let lift = go * (g * 14 + t * 4) * (p[.tl] > -0.5 ? 1 : 0), bs = e0 + pp / deg * p[.tw] + lift + (1 - go) * 2 * noise(4, 0.7)
+        // 걸을 때 꼬리는 몸을 따라 저절로 흔들린다: 한 걸음에 위아래 두 번, 좌우 한 번, 끝으로 갈수록 늦게
+        let zs = br.step?.tail ?? [9, 4], loose = go * clamp(1 - (e0 + curl * 0.3 - 40) / 60, 0.25, 1) * (1 - 0.7 * p[.tStiff]), th9 = 2 * .pi * (D - 0.5)
+        let bobA = loose * (w + t * 0.6 + g * 0.3) * zs[1], swayA = loose * (w + t * 0.4) * zs[0]
         let root = b.tb.map { V3($0.0 * H, $0.1 * H, 0) } ?? V3((-0.155 * br.len - 0.03) * H, 0.075 * H + (e0 > 20 ? 0.02 * H : 0), 0)
         var tp0 = Bp.world(hc, root); tailBase = tp0; out.tail = [tp0]
         for i in 0..<n {
-            let k = (Double(i) + 0.5) / Double(n), e = (bs + curl * k * (i == 0 ? 0.6 : 1)) * deg
-            let wag = p[.wA] * wide * (0.45 + 0.75 * k) * sin(wagPh - k * 1.35 * (1 - 0.6 * p[.tStiff])), swing = go * (w * 7 + t * 4) * k * cos(ph(2) - k * 1.2)
+            let k = (Double(i) + 0.5) / Double(n), e = (bs + curl * k * (i == 0 ? 0.6 : 1) - bobA * (0.4 + 1.1 * k) * cos(2 * (ph(2) - th9) + (1 - k) * 1.1)) * deg
+            let wag = p[.wA] * wide * (0.45 + 0.75 * k) * sin(wagPh - k * 1.35 * (1 - 0.6 * p[.tStiff])), swing = -swayA * (0.25 + 1.2 * k) * cos(ph(2) - 2 * .pi * D + (1 - k) * 1.3)
             let y = (p[.wB] * (0.4 + 0.6 * k) + p[.tY] + wag + swing - turn * 9 * k + 14 * lagSh(2.2 + k)) * deg
             var W = Bp.world(.zero, V3(-cos(e) * cos(y), sin(e) * cos(y), sin(y))).unit
             let lo = (b.tailGap * H - tp0.y) / tl
