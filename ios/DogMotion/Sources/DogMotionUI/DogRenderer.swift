@@ -1,4 +1,5 @@
 #if canImport(Metal)
+import CoreGraphics
 import DogMotion
 import Foundation
 import Metal

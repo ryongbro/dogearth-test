@@ -8,7 +8,8 @@ permissions:
 jobs:
   app:
     # 공개 저장소에서는 표준 macOS 실행기가 무료다. 저장소를 비공개로 바꾸면 요금이 붙는다.
-    runs-on: xcode-27
+    # xcode-27은 대기가 길어 평소에는 macos-26을 쓰고, 출시 준비 때 xcode-27로 다시 확인한다.
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

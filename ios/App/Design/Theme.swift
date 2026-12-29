@@ -1,6 +1,6 @@
 import SwiftUI
 
-extension Color {
+nonisolated extension Color {
     init(hex: String) {
         let v = UInt32(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0
         self.init(.sRGB, red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255)
@@ -15,7 +15,7 @@ extension Color {
 }
 
 /// 색은 로고의 짙은 소나무색에서 시작한다. 황동색은 목줄 버클에서 가져왔고, 걸은 길과 산책 시작에만 쓴다.
-enum Theme {
+nonisolated enum Theme {
     static let ground = Color(light: "#E7EBE6", dark: "#0F1A17")
     static let surface = Color(light: "#F6F8F5", dark: "#1A2925")
     static let ink = Color(light: "#1D332C", dark: "#E6EAE4")
