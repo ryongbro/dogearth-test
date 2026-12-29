@@ -39,8 +39,12 @@ jobs:
           xcodebuild test-without-building -project ios/DogEarth.xcodeproj -scheme DogEarth \
             -destination "platform=iOS Simulator,name=$NAME" -derivedDataPath build \
             -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO -quiet > test.log 2>&1 || FAILED=1
-          tail -60 test.log
-          [ -z "$FAILED" ]
+          tail -20 test.log
+          [ -z "$FAILED" ] && exit 0
+          xcrun xcresulttool get test-results summary --path result.xcresult | cut -c1-600 | head -80
+          # 앱이 멈췄으면 어디서였는지
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/DogEarth*.ips 2>/dev/null | head -2); do python3 ios/scripts/crash-frames.py "$f"; done
+          exit 1
       - name: 갈무리 꺼내기
         if: always()
         run: |
