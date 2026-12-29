@@ -23,7 +23,7 @@ final class DogRenderer {
     private struct Skin { let body: Fur, ears: [Fur], unbind: [simd_float4x4], look: DogMesh.Look }
 
     let device: MTLDevice, queue: MTLCommandQueue
-    private let fur, part, ground: MTLRenderPipelineState, solidDepth, noDepth: MTLDepthStencilState, ball, ring, lid: GPUShape
+    private let fur, hair, part, ground: MTLRenderPipelineState, solidDepth, softDepth, noDepth: MTLDepthStencilState, ball, ring, lid: GPUShape
     private var skin: Skin?, target: V3?, blink = 2.0, drops: [(p: V3, v: Double, age: Double, a: Float)] = [], colors: [String: SIMD3<Float>] = [:]
     let dog: Dog
     var camera = DogCamera(), collar: String? = "#c8202b", onEvent: ((DogEvent) -> Void)?
@@ -31,16 +31,15 @@ final class DogRenderer {
 
     init?(device: MTLDevice, dog: Dog) {
         guard let q = device.makeCommandQueue(), let lib = try? device.makeLibrary(source: dogShaderSource, options: nil), let b = GPUShape(device, .sphere()), let r = GPUShape(device, .ring()), let l = GPUShape(device, .cap()) else { return nil }
-        func pipe(_ v: String, _ f: String, blend: Bool = false, soft: Bool = false) -> MTLRenderPipelineState? {
+        func pipe(_ v: String, _ f: String, blend: Bool = false) -> MTLRenderPipelineState? {
             let d = MTLRenderPipelineDescriptor(); d.vertexFunction = lib.makeFunction(name: v); d.fragmentFunction = lib.makeFunction(name: f); d.rasterSampleCount = Self.samples; d.depthAttachmentPixelFormat = Self.depth
-            d.isAlphaToCoverageEnabled = soft; d.isAlphaToOneEnabled = soft
             let c = d.colorAttachments[0]!; c.pixelFormat = Self.format
             if blend { c.isBlendingEnabled = true; c.sourceRGBBlendFactor = .one; c.sourceAlphaBlendFactor = .one; c.destinationRGBBlendFactor = .oneMinusSourceAlpha; c.destinationAlphaBlendFactor = .oneMinusSourceAlpha }
             return try? device.makeRenderPipelineState(descriptor: d)
         }
-        func depthState(_ on: Bool) -> MTLDepthStencilState? { let d = MTLDepthStencilDescriptor(); d.depthCompareFunction = on ? .less : .always; d.isDepthWriteEnabled = on; return device.makeDepthStencilState(descriptor: d) }
-        guard let f = pipe("furVertex", "furFragment", soft: true), let p = pipe("partVertex", "partFragment"), let g = pipe("groundVertex", "groundFragment", blend: true), let on = depthState(true), let off = depthState(false) else { return nil }
-        self.device = device; queue = q; fur = f; part = p; ground = g; solidDepth = on; noDepth = off; ball = b; ring = r; lid = l; self.dog = dog
+        func depthState(_ test: Bool, write: Bool) -> MTLDepthStencilState? { let d = MTLDepthStencilDescriptor(); d.depthCompareFunction = test ? .less : .always; d.isDepthWriteEnabled = write; return device.makeDepthStencilState(descriptor: d) }
+        guard let f = pipe("furVertex", "furFragment"), let h = pipe("furVertex", "furFragment", blend: true), let p = pipe("partVertex", "partFragment"), let g = pipe("groundVertex", "groundFragment", blend: true), let on = depthState(true, write: true), let half = depthState(true, write: false), let off = depthState(false, write: false) else { return nil }
+        self.device = device; queue = q; fur = f; hair = h; part = p; ground = g; solidDepth = on; softDepth = half; noDepth = off; ball = b; ring = r; lid = l; self.dog = dog
     }
 
     /// 새 겉모습으로 바꾼다. 하던 동작은 이어진다
@@ -92,7 +91,7 @@ final class DogRenderer {
         var bones = zip(o.bones, s.unbind).map { simd_float4x4($0.B, $0.p, O) * $1 }
         if bones.count > 2 { let c = SIMD3<Float>(1, 1 + Float(o.breath) * 0.006, 1 + Float(o.breath) * 0.014); bones[2] = simd_float4x4(o.bones[2].B, o.bones[2].p, O) * .scale(c.x, c.y, c.z) * s.unbind[2] }
         enc.setRenderPipelineState(fur); enc.setDepthStencilState(solidDepth); enc.setFragmentBytes(&f, length: MemoryLayout<Frame>.stride, index: 0)
-        coat(enc, s.body, bones, layers)
+        var coats: [(Fur, [simd_float4x4], Int)] = [(s.body, bones, layers)]
         let head = o.bones.first { $0.name == "head" }.map { simd_float4x4($0.B, $0.p, O) } ?? matrix_identity_float4x4
         for (i, e) in s.ears.enumerated() where i < o.ears.count {
             let sd = Float(s.look.ears[i].side), t = Float(o.ears[i].turn), fl = Float(o.ears[i].flap), back = max(0, -t), up = max(0, t), at = s.look.ears[i].at.float
@@ -100,17 +99,19 @@ final class DogRenderer {
             if s.look.flop { rx = -sd * (0.16 + up * 0.22 + fl * 0.012); ry = -sd * (0.25 + t * 0.3); rz = -t * 0.22 + 0.08 }
             else { rx = sd * (0.2 + back * 0.28); ry = -sd * (0.5 - t * 0.28 + back * 0.55); rz = 0.16 + back * 0.8 - up * 0.12 + fl * 0.01 }
             let place = head * .move(at.x, at.y, at.z) * .turn(SIMD3(0, 1, 0), ry), m = place * .turn(SIMD3(1, 0, 0), rx) * .turn(SIMD3(0, 0, 1), rz)
-            coat(enc, e, [m], min(layers, 7))
+            coats.append((e, [m], min(layers, 7)))
         }
-
+        for c in coats { coat(enc, c.0, c.1, 0..<1) }
         enc.setRenderPipelineState(part); face(enc, s, o, O); extras(enc, o, O)
+        // 털은 불투명한 것을 모두 그린 뒤 안쪽 겹부터 반투명하게 덧칠한다
+        enc.setRenderPipelineState(hair); enc.setDepthStencilState(softDepth); for c in coats { coat(enc, c.0, c.1, 1..<(c.2 + 1)) }
     }
 
-    /// 털이 난 겉면 하나를 겹겹이 그린다
-    private func coat(_ enc: MTLRenderCommandEncoder, _ s: Fur, _ bones: [simd_float4x4], _ layers: Int) {
+    /// 털이 난 겉면 하나에서 정한 겹들을 그린다(0은 바탕)
+    private func coat(_ enc: MTLRenderCommandEncoder, _ s: Fur, _ bones: [simd_float4x4], _ layers: Range<Int>) {
         for (i, b) in [s.pos, s.nor, s.col, s.ji, s.jw].enumerated() { enc.setVertexBuffer(b, offset: 0, index: i) }
         enc.setVertexBytes(bones, length: bones.count * 64, index: 6)
-        enc.drawIndexedPrimitives(type: .triangle, indexCount: s.count, indexType: .uint32, indexBuffer: s.idx, indexBufferOffset: 0, instanceCount: layers + 1)
+        enc.drawIndexedPrimitives(type: .triangle, indexCount: s.count, indexType: .uint32, indexBuffer: s.idx, indexBufferOffset: 0, instanceCount: layers.count, baseVertex: 0, baseInstance: layers.lowerBound)
     }
 
     private func draw(_ enc: MTLRenderCommandEncoder, _ g: GPUShape, _ m: simd_float4x4, _ c: SIMD3<Float>, gloss: Float = 0) {
