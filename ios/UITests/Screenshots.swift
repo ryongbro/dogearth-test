@@ -94,7 +94,7 @@ nonisolated final class Screenshots: XCTestCase {
         XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 20))
         app.tabBars.buttons["친구"].tap()
         app.buttons["내 초대 보여 주기"].tap()
-        sleep(4)
+        XCTAssert(app.images["내 초대 QR"].waitForExistence(timeout: 30))
         shoot("40-invite")
         app.buttons["닫기"].firstMatch.tap()
         app.tabBars.buttons["기록"].tap()

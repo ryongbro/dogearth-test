@@ -59,7 +59,12 @@ struct WalkingView: View {
                     .padding(12)
                 }
             }
-            .onChange(of: s.latest, initial: true) { if isFollowing { follow(s.latest) } }
+            .onChange(of: s.latest) { if isFollowing { follow(s.latest) } }
+            .task {
+                // 이어서 걷거나 다시 열었을 때도 새 위치를 기다리지 않고 바로 다가간다. 지도가 처음 자리를 잡은 뒤라야 움직인다.
+                try? await Task.sleep(for: .seconds(0.6))
+                if isFollowing { follow(app.recorder.state?.latest) }
+            }
             .onChange(of: camera.positionedByUser) { if camera.positionedByUser { isFollowing = false } }
             .safeAreaInset(edge: .top) { banner }
             .safeAreaInset(edge: .bottom) { panel(s) }

@@ -26,7 +26,7 @@ struct FriendsView: View {
             .background(Theme.ground)
             .navigationTitle("친구")
         }
-        .sheet(item: .init(get: { app.sharing.phase == .ready ? sharing.pendingInvite.map(InviteToken.init) : nil }, set: { sharing.pendingInvite = $0?.id })) { AcceptInviteView(token: $0.id) }
+        .sheet(item: .init(get: { app.sharing.phase == .ready ? sharing.pendingInvite.map(InviteToken.init) : nil }, set: { sharing.pendingInvite = $0?.id })) { AcceptInviteView(token: $0.id).sharingAlert(app.sharing) }
     }
 
     private var list: some View {
@@ -203,7 +203,7 @@ private struct FriendDetail: View {
         .confirmationDialog("\(friend.nickname)님을 차단할까요?", isPresented: $isBlocking, titleVisibility: .visible) {
             Button("차단하기", role: .destructive) { leave { await app.sharing.block(friend.id) } }
         } message: { Text("친구 관계가 끊기고 다시 초대할 수 없어요. 설정에서 풀 수 있어요.") }
-        .sheet(isPresented: $isReporting) { ReportView(friend: friend) { dismiss() } }
+        .sheet(isPresented: $isReporting) { ReportView(friend: friend) { dismiss() }.sharingAlert(app.sharing) }
     }
 
     private func leave(_ work: @escaping () async -> Void) {
@@ -254,6 +254,7 @@ private struct InviteView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var qr: Invite?
     @State private var link: Invite?
+    @State private var hasFailed = false
 
     var body: some View {
         NavigationStack {
@@ -261,6 +262,12 @@ private struct InviteView: View {
                 if let qr, let image = Self.image(qr.url.absoluteString) {
                     Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260).padding(20).background(.white, in: .rect(cornerRadius: 20)).accessibilityLabel("내 초대 QR")
                     Text("친구가 DogEarth의 '친구 QR 읽기'로 비추면 돼요. 한 번만 쓸 수 있고 \(qr.expiresAt.formatted(date: .omitted, time: .shortened))까지 열려 있어요.").font(.subheadline).foregroundStyle(Theme.muted)
+                } else if hasFailed {
+                    VStack(spacing: 16) {
+                        Text("초대를 만들지 못했어요.").foregroundStyle(Theme.muted)
+                        Button("다시 만들기") { Task { await makeQR() } }.buttonStyle(.quiet)
+                    }
+                    .frame(height: 260)
                 } else {
                     ProgressView().frame(height: 260)
                 }
@@ -272,11 +279,20 @@ private struct InviteView: View {
                 Spacer()
             }
             .padding(24)
+            .frame(maxWidth: .infinity)
+            .background(Theme.ground)
             .navigationTitle("내 초대")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } } }
-            .task { qr = await app.sharing.invite(.qr) }
+            .task { await makeQR() }
         }
+        .sharingAlert(app.sharing)
+    }
+
+    private func makeQR() async {
+        hasFailed = false
+        qr = await app.sharing.invite(.qr)
+        hasFailed = qr == nil
     }
 
     static func image(_ s: String) -> UIImage? {
@@ -378,6 +394,8 @@ struct ShareLocationView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(Theme.ground)
+        .sharingAlert(app.sharing)
     }
 
     private func active(_ s: ActiveShare) -> some View {
@@ -440,7 +458,11 @@ private struct ConsentView: View {
                 Toggle("누가 봤는지를 앱에 모아서 알려 주는 데 동의해요", isOn: $agreesNotice)
                 NavigationLink("위치정보 이용약관 읽기") { LegalView(document: .location) }
             } footer: { Text("서버에는 지금 위치 한 곳만 두고, 공유가 끝나면 지워요. 동의는 설정에서 언제든 거둘 수 있어요.") }
-            Button("동의하고 계속") { Task { _ = await app.sharing.giveLocationConsent(true) } }.disabled(!agreesLocation || !agreesNotice)
+            Button("동의하고 계속") { Task { _ = await app.sharing.giveLocationConsent(true) } }
+                .buttonStyle(.lead)
+                .disabled(!agreesLocation || !agreesNotice)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
         }
         .scrollContentBackground(.hidden)
     }

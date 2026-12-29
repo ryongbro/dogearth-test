@@ -24,13 +24,14 @@ import SwiftUI
 
     private var context: ModelContext { container.mainContext }
 
-    init(container: ModelContainer, preferences: Preferences? = nil, sharing: SharingStore? = nil) {
+    init(container: ModelContainer, preferences: Preferences? = nil, sharing: SharingStore? = nil, recorder: WalkRecorder? = nil) {
         let preferences = preferences ?? Preferences()
         let sharing = sharing ?? SharingStore()
         self.container = container
         self.preferences = preferences
         self.sharing = sharing
-        recorder = WalkRecorder()
+        let recorder = recorder ?? WalkRecorder()
+        self.recorder = recorder
         lastVisit = UserDefaults.standard.object(forKey: "lastVisit") as? Date
         sharing.homeZone = { preferences.homeZone }
         sharing.onShareChange = { [recorder] in recorder.isSharing = $0 }

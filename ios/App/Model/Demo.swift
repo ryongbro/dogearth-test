@@ -13,7 +13,12 @@ enum Demo {
         let container = try! ModelContainer(for: DogEarthApp.schema, configurations: ModelConfiguration(schema: DogEarthApp.schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let context = container.mainContext
         if !args.contains("-empty") { fill(context) }
-        let model = AppModel(container: container, preferences: Preferences(defaults: defaults, directory: .temporaryDirectory), sharing: SharingStore(service: DemoSharing()))
+        // 앞 시험에서 끝내지 않은 산책이 이어지지 않게 한다.
+        let folder = URL.temporaryDirectory.appendingPathComponent("demo", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let recorder = WalkRecorder(journalURL: folder.appendingPathComponent("walk.jsonl"))
+        let model = AppModel(container: container, preferences: Preferences(defaults: defaults, directory: .temporaryDirectory), sharing: SharingStore(service: DemoSharing()), recorder: recorder)
         let raining = args.contains("-rain")
         model.weather.useDemo(WeatherSnapshot(temperature: 9, apparentTemperature: 8, humidity: 0.5, windSpeed: 2, rainChance: raining ? 1 : 0, isRaining: raining, uvIndex: 2, isDaylight: true))
         return model

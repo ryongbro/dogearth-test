@@ -2,6 +2,15 @@ import DogEarthCore
 import SwiftData
 import SwiftUI
 
+extension View {
+    /// 시트가 떠 있으면 뒤 화면의 알림창은 보이지 않으므로, 서버를 부르는 시트마다 붙인다.
+    func sharingAlert(_ sharing: SharingStore) -> some View {
+        alert("연결하지 못했어요", isPresented: .init(get: { sharing.error != nil }, set: { if !$0 { sharing.error = nil } })) {
+            Button("확인") {}
+        } message: { Text(sharing.error?.hint ?? "") }
+    }
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
@@ -9,7 +18,7 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var app = app
-        @Bindable var sharing = app.sharing
+        let sharing = app.sharing
         Group {
             if dogs.isEmpty {
                 WelcomeView()
@@ -43,8 +52,6 @@ struct RootView: View {
         .alert("알려 드려요", isPresented: .init(get: { app.notice != nil }, set: { if !$0 { app.notice = nil } })) {
             Button("확인") {}
         } message: { Text(app.notice ?? "") }
-        .alert("연결하지 못했어요", isPresented: .init(get: { sharing.error != nil }, set: { if !$0 { sharing.error = nil } })) {
-            Button("확인") {}
-        } message: { Text(sharing.error?.hint ?? "") }
+        .sharingAlert(sharing)
     }
 }

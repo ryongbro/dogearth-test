@@ -27,7 +27,7 @@ jobs:
         run: |
           xcodebuild build-for-testing -project ios/DogEarth.xcodeproj -scheme DogEarth \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" -quiet > build.log 2>&1 || FAILED=1
+            CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" SWIFT_OPTIMIZATION_LEVEL=-O -quiet > build.log 2>&1 || FAILED=1
           grep -E "^/.*(error|warning):" build.log | sed "s|$PWD/||" | sort -u || true
           # 컴파일러가 멈춘 경우 어느 함수였는지
           grep -E "^[0-9]+\.[[:space:]]" build.log | cut -c1-600 | sort -u || true
