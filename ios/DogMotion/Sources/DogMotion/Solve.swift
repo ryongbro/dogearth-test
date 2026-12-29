@@ -94,10 +94,10 @@ extension Dog {
 
         // 목·머리: 몸통이 흔들려도 시선은 안정
         let snf = p[.snf], c7 = Bt.world(t1, V3((V[2].0 + b.c7.0) * H, (V[2].1 + b.c7.1) * H, 0)), idle = 1 - go
-        let look1 = noise(1, 0.55) * 13 * (mood == .alert || mood == .tense ? 0.25 : 1) * (1 - snf), look = (look1 + noise(3, 1.9) * 9 * snf) * lerp(1, 0.5, go)
+        let look1 = noise(1, 0.55) * 13 * (mood == .alert || mood == .tense ? 0.25 : 1) * (1 - snf), look = (look1 + noise(3, 1.9) * 9 * snf) * lerp(1, 0.3, go)
         let hy = yaw + (p[.headY] + look * (1 - p[.strain])) * deg + turn * 0.28, bodyP = clamp(tp * 0.25, -0.25, 0.3), hr = (p[.headR] + noise(2, 0.4) * 3 * idle + 26 * lagSh(0)) * deg
-        let nod = go * (w * 2.6 * cos(2 * ph(0) - 1.1) + g * 6 * cos(ph(0) - 1.6) - t * 0.5), hs = b.head * H, sniff = br.sniff ?? [-64, 0, -7, -0.96], nl = b.neck * H * (1 + sniff[1] * snf)
-        let hp = lerp((p[.headP] - 6 + nod * 0.5) * deg + bodyP * 0.3, sniff[0] * deg, snf); var na = (br.neckA + p[.neck] - 10 * go * t - 22 * go * g + nod) * deg + bodyP
+        let nod = go * (w * 1.1 * cos(2 * ph(0) - 1.1) + g * 6 * cos(ph(0) - 1.6) - t * 0.5), hs = b.head * H, sniff = br.sniff ?? [-64, 0, -7, -0.96], nl = b.neck * H * (1 + sniff[1] * snf)
+        let hp = lerp((p[.headP] - 6 + nod * 0.5) * deg + bodyP * 0.3, sniff[0] * deg, snf); var na = (br.neckA + p[.neck] - 10 * go * t - 22 * go * g + nod) * deg + bodyP - (1 - go * g) * 0.7 * bob(0, 1) * H / nl   // 목은 몸통의 오르내림을 덜어 머리와 시선을 붙잡는다
         if snf > 0.001 {
             let nx = (b.snout + b.head * 0.5) * H, drop = (0.012 + 0.008 * noise(5, 3)) * H + 0.035 * H - c7.y - nx * sin(hp)
             na = lerp(na, asin(clamp(drop / nl, sniff[3], 0.9)), snf)

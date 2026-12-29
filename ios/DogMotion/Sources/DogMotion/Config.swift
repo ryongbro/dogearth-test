@@ -6,7 +6,7 @@ struct DogConfig: Decodable {
     struct Gait: Decodable { let speed: Double, phase: [Double] }
     struct Step: Decodable { let gait: String?, speed: Double?, turn: Double?, pose: String?, t: Double, drops: [Double]?, drop: String?, flow: String? }
     /// 다리를 앞뒤로 흔들 때 마디 사이 각도, 발을 드는 높이와 접는 정도
-    struct Limb: Decodable { let swingF, swingH, bendF, bendH: Double, lift: [Double], foldF: [Double], foldH: [Double] }
+    struct Limb: Decodable { let swingF, swingH, bendF, bendH: Double, lift: [Double], foldF: [Double], foldH: [Double], hang: [Double] }
     let limb: Limb, growth: [String: Growth], joints: [String: [Double]], legLiftMonths: [String: Double]
     let gaits: [String: Gait], moods: [String: [String: Double]], poses: [String: PoseDef], scripts: [String: [Step]], breeds: [String: BreedDef]
 
@@ -38,6 +38,9 @@ struct RigDef: Decodable {
 
 /// 그 아이만의 걸음새. 발 사이 폭(tf, th: 걷기와 빠른 걸음), 앞뒤 발의 박자(lag), 발놀림(freq), 디딤 시간(duty), 탄력(bob), 몸 흔들림(sway, roll, yaw)
 struct StepStyle: Decodable {
+    /// 총총걸음에서만 쓰는 값
+    struct Trot: Decodable { let freq, duty, lag, speed, tail, neck: Double? }
+    let trot: Trot?, neck: Double?, headP: Double?
     var tf: [Double]?, th: [Double]?, lag: Double?, freq: Double?, duty: Double?, lift: Double?, fold: Double?, arc: Double?, bob: Double?, sway: Double?, roll: Double?, yaw: Double?, toe: Double?, speed: Double?
 }
 

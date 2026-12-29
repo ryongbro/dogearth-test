@@ -98,7 +98,7 @@ public final class Dog {
         if let s = script {
             let it = s.list[s.i]; post = it.pose ?? "stand"
             if let g = it.gait { sp = it.speed ?? 0; want = g; turn = (it.turn ?? 0) * deg }
-        } else if let g = cfg.gaits[post] { sp = g.speed * (post == "walk" ? br.step?.speed ?? 1 : 1); want = post; post = "stand" }
+        } else if let g = cfg.gaits[post] { sp = g.speed * (post == "walk" ? br.step?.speed ?? 1 : post == "trot" ? br.step?.trot?.speed ?? 1 : 1); want = post; post = "stand" }
         // 멈춘 다음에 앉고, 일어선 다음에 인사한다
         let low0 = (cfg.poses[post]?.v["low"] ?? 0) != 0, moving = speed > 0.05 * (gravity * body.L).squareRoot()
         if post != "bow" { bowing = false } else if !moving && p[.hip] > -0.045 && p[.hx] < 0.03 && !feet.contains(where: { !$0.fore && ahead($0) > 0.07 }) { bowing = true }
@@ -117,6 +117,10 @@ public final class Dog {
         }
         if body.old != 0 { q.v[.neck] -= 7 * body.old; sp *= 1 - 0.22 * body.old }
         if body.months < 2.5 { sp *= 0.8 }
+        if let z = br.step, let z2 = z.trot, sp > 0, mood != .alert, mood != .fear {        // 총총 뛸 때만 꼬리가 뒤로 뻗고, 움직일 때 머리를 낮추는 개체
+            let k = clamp(gw[1] + gw[2], 0, 1); if mood == .calm { q.v[.tl] = max(q.v[.tl], (z2.tail ?? 0) * k) }
+            q.v[.neck] += (z.neck ?? 0) * gw[0] + (z2.neck ?? 0) * gw[1]; q.v[.headP] += (z.headP ?? 0) * (1 - gw[2])
+        }
         if mood == .fear { sp *= 0.85 }
         if mood == .happy || mood == .greet { sp *= 1.05 }
         q.speed = sp; q.turn = turn; q.h = (pv["h"] ?? 0.15) * lerp(0.85, 1, clamp(body.scale, 0, 1)); q.settle = (pv["settle"] ?? 0) != 0
@@ -158,14 +162,14 @@ public final class Dog {
         pos.x += cos(yaw) * speed * dt; pos.z -= sin(yaw) * speed * dt
         let u = speed / U, ue = max(u * 2.26, 0.35); var g = want
         if g == "gallop" && u < 1.15 { g = u < 0.62 ? "walk" : "trot" } else if g == "trot" && u < 0.62 { g = "walk" } else if g == "walk" && u > 0.9 { g = u > 1.35 ? "gallop" : "trot" }
-        gait = g; let gi = g == "walk" ? 0 : g == "trot" ? 1 : 2, gph = cfg.gaits[g]!.phase
+        gait = g; let gi = g == "walk" ? 0 : g == "trot" ? 1 : 2, gph = cfg.gaits[g]!.phase, onTrot = g == "trot" && br.step?.trot != nil
         for i in 0..<3 { gw[i] += ((i == gi ? 1 : 0) - gw[i]) * min(1, dt * 5) }
-        for i in 0..<4 { off[i] += clamp(wrapHalf(gph[i] + (gi == 0 && i < 2 ? br.step?.lag ?? 0 : 0) - off[i]) * dt * 5, -0.8 * dt, 0.8 * dt) }
+        for i in 0..<4 { off[i] += clamp(wrapHalf(gph[i] + (i < 2 && gi < 2 ? (gi == 1 ? br.step?.trot?.lag : br.step?.lag) ?? 0 : 0) - off[i]) * dt * 5, -0.8 * dt, 0.8 * dt) }
         var D = clamp(0.652 - 0.21 * log(ue), 0.27, 0.68) * (g == "gallop" ? 0.86 : g == "trot" ? 0.95 : 1)
         let base = (0.52 / b.L).squareRoot(); var f = (1.314 + 0.762 * log(ue)) * base
         if ue < 1 { f = base * lerp(0.95, 1.314, clamp((ue - 0.35) / 0.65, 0, 1)) }
-        f = max(f, speed * D / (0.74 * H * br.reach)) * ((1 + 0.06 * b.y) * (g == "gallop" ? 1 : br.step?.freq ?? 1))
-        if g != "gallop" { D *= br.step?.duty ?? 1 }
+        f = max(f, speed * D / (0.74 * H * br.reach)) * ((1 + 0.06 * b.y) * (g == "gallop" ? 1 : (onTrot ? br.step?.trot?.freq : br.step?.freq) ?? 1))
+        if g != "gallop" { D *= (onTrot ? br.step?.trot?.duty : br.step?.duty) ?? 1 }
         duty += (D - duty) * min(1, dt * 8); freq += (f - freq) * min(1, dt * 8)
         let moving = vt > 0 || speed > 0.2 * U; strideT = moving ? min(strideT + dt, 3) : 0
         if moving && !gaitOn { gaitOn = true }
@@ -216,8 +220,9 @@ public final class Dog {
             let rise = pow(max(sin(.pi * pow(s, 0.85)), 0), 1.6), yy = liftH * (F.fore ? 0.85 : 0.55) * H * (1 - 0.25 * b.old) * rise
             F.T = V3(pos.x + c * qx + sn * qz, yy, pos.z - sn * qx + c * qz); F.s = s
             let fl: [Double] = F.fore ? cfg.limb.foldF : cfg.limb.foldH, amp = ((fl[0] + (F.fore ? br.step?.fold ?? 0 : 0)) * gw[0] + fl[1] * gw[1] + fl[2] * gw[2]) * (1 - 0.25 * b.old)
-            let bump = pow(max(sin(.pi * pow(s, 0.8)), 0), 1.6)
-            F.th = lerp(F.th0, F.fore ? -4 : -3, smooth(0.35, 0.95, s)) + 22 * bump; F.ce = lerp(F.ce0, 8, smooth(0, 0.9, s)) - amp * bump; F.bend = amp * bump
+            let bump = pow(max(sin(.pi * pow(s, 0.74)), 0), 1.5), hs = cfg.limb.hang, hang = (hs[0] * gw[0] + hs[1] * gw[1] + hs[2] * gw[2]) * (F.fore ? 1 : hs[3]) * (1 - 0.25 * b.old)
+            F.th = lerp(F.th0, F.fore ? -4 : -3, smooth(0.4, 0.94, s)) + hang * pow(max(sin(.pi * pow(s, 0.66)), 0), 1.4)   // 땅을 떠난 발은 발끝이 아래와 뒤로 처졌다가 딛기 직전에 펴진다
+            F.ce = lerp(F.ce0, 8, smooth(0, 0.9, s)) - amp * bump; F.bend = amp * bump
             if s >= 1 || (ph < D && ph < F.s0 - 0.2) { F.mode = .plant; F.T.y = 0 }
         }
         if F.mode == .plant {
