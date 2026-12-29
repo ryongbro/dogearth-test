@@ -1,5 +1,5 @@
 import AuthenticationServices
-import AVFoundation
+@preconcurrency import AVFoundation
 import CoreImage.CIFilterBuiltins
 import DogEarthCore
 import MapKit
