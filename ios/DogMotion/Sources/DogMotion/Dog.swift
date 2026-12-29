@@ -115,6 +115,7 @@ public final class Dog {
             q.v[.piv] = (pv["piv"] ?? 0) + (M["piv"] ?? 0) * 0.3
             q.v[.shX] = pv["shX"] ?? 0; q.v[.arch] = pv["arch"] ?? 0
         }
+        if mood == .calm && (script != nil || pv["snf"] ?? 0 != 0) { q.v[.mouth] = 0 }      // 편안하면 입을 살짝 벌리지만 냄새 맡기와 볼일 볼 때는 다문다
         if body.old != 0 { q.v[.neck] -= 7 * body.old; sp *= 1 - 0.22 * body.old }
         if body.months < 2.5 { sp *= 0.8 }
         if let z = br.step, let z2 = z.trot, sp > 0, mood != .alert, mood != .fear {        // 총총 뛸 때만 꼬리가 뒤로 뻗고, 움직일 때 머리를 낮추는 개체
@@ -129,10 +130,10 @@ public final class Dog {
 
     /// 발이 제자리보다 앞에 있는 정도(H)
     func ahead(_ f: Foot) -> Double { let h = home(f.i); return ((f.T.x - h.x) * cos(yaw) - (f.T.z - h.z) * sin(yaw)) / body.H }
-    /// 몸 가운데에서 발자국까지의 폭. 속도가 붙을수록 가운데로 모인다
+    /// 몸 가운데에서 발자국까지의 폭. 총총걸음까지는 가운데로 모이고, 달리면 다시 벌어진다
     private func lane(_ t: [Double]?, _ z0: Double, _ k: Double, _ sp: Double) -> Double {
-        guard let t else { return z0 * (1 - k * sp) }
-        return sp < 0.4 ? lerp(z0, t[0], smooth(0, 0.4, sp)) : lerp(t[0], t[1], smooth(0.4, 1, sp))
+        guard let t else { return z0 * (1 - k * (sp < 1 ? sp : 2 - sp)) }
+        return sp < 0.4 ? lerp(z0, t[0], smooth(0, 0.4, sp)) : sp < 1 ? lerp(t[0], t[1], smooth(0.4, 1, sp)) : lerp(t[1], t[2], smooth(1, 1.4, sp))
     }
     /// 발의 제자리(세계 좌표)
     func home(_ i: Int) -> V3 {

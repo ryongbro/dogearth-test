@@ -6,7 +6,7 @@ struct Web: Decodable {
     struct Run: Decodable { let breed: String, months: Double, sex: String, rig: Bool, events: Int, frames: [[Double]] }
     struct Step: Decodable { let move: DogMove, mood: DogMood, sec: Double
         init(from d: Decoder) throws { var c = try d.unkeyedContainer(); move = DogMove(rawValue: try c.decode(String.self))!; mood = DogMood(rawValue: try c.decode(String.self))!; sec = try c.decode(Double.self) } }
-    struct Mesh: Decodable { let breed: String, months: Double, verts: Int, tris: Int, pos: Double, col: Double, fur: Double, si: Double, eye: [Double], ear: [Double] }
+    struct Mesh: Decodable { let breed: String, months: Double, verts: Int, tris: Int, pos: Double, col: Double, fur: Double, band: [Double], eye: [Double], ear: [Double] }
     let plan: [Step], runs: [Run], mesh: [Mesh]
     static let data = try! JSONDecoder().decode(Web.self, from: Data(contentsOf: Bundle.module.url(forResource: "web-engine", withExtension: "json")!))
 }
@@ -63,8 +63,11 @@ struct Web: Decodable {
             func close(_ a: Double, _ b: Double, _ what: String) { #expect(abs(a - b) / n < 1e-4, "\(m.breed) \(what) \(a) \(b)") }
             close(q.positions.reduce(0.0) { $0 + Double($1.x + $1.y + $1.z) }, m.pos, "위치"); close(q.colors.reduce(0.0) { $0 + Double($1.x + $1.y + $1.z) }, m.col, "색")
             close(q.colors.reduce(0.0) { $0 + Double($1.w) }, m.fur, "털")
-            let k = q.look, y = k.eyes[1], r = k.ears[1], face = [y.p.x, y.p.y, y.p.z, y.r, k.nose.x, k.nose.y, k.nose.z]
+            let k = q.look, y = k.eyes[1], w = k.band, face = [y.p.x, y.p.y, y.p.z, y.r, k.nose.x, k.nose.y, k.nose.z]
             for (a, b) in zip(face, m.eye) { #expect(abs(a - b) < 1e-4, "\(m.breed) 눈·코 \(a) \(b)") }
+            let strap = [w.positions.reduce(0.0) { $0 + Double($1.x + $1.y + $1.z) }, w.normals.reduce(0.0) { $0 + Double($1.x + $1.y + $1.z) }, zip(w.weights, w.joints).reduce(0.0) { s, v in (0..<4).reduce(s) { $0 + Double(v.0[$1]) * Double(v.1[$1]) } }]
+            for (a, b) in zip(strap, m.band) { #expect(abs(a - b) < 0.05, "\(m.breed) 목줄 \(a) \(b)") }
+            #expect(k.ears.count == (m.ear.isEmpty ? 0 : 2)); guard let r = k.ears.last else { continue }
             let sums = [r.positions.reduce(0.0) { $0 + Double($1.x + $1.y + $1.z) }, r.normals.reduce(0.0) { $0 + Double($1.x + $1.y + $1.z) }, r.colors.reduce(0.0) { $0 + Double($1.x + $1.y + $1.z) }, r.colors.reduce(0.0) { $0 + Double($1.w) }]
             for (a, b) in zip(sums, m.ear) { #expect(abs(a - b) < 2e-2, "\(m.breed) 귀 \(a) \(b)") }
             #expect(q.indices.allSatisfy { Int($0) < m.verts })
