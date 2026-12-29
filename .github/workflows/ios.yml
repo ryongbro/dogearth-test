@@ -8,8 +8,11 @@ permissions:
 jobs:
   app:
     # 공개 저장소에서는 표준 macOS 실행기가 무료다. 저장소를 비공개로 바꾸면 요금이 붙는다.
-    # xcode-27과 macos-26은 대기가 길어 평소에는 macos-15를 쓰고, 출시 준비 때 xcode-27로 다시 확인한다.
-    runs-on: macos-15
+    # 애플 칩 실행기가 모자라 15분 뒤 취소될 때가 많아 인텔에도 함께 건다. 출시 준비 때 xcode-27로 다시 확인한다.
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15-intel, macos-15] }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -43,4 +46,4 @@ jobs:
           ls shots | head -40
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: screenshots, path: shots, retention-days: 7, if-no-files-found: ignore }
+        with: { name: 'screenshots-${{ matrix.os }}', path: shots, retention-days: 7, if-no-files-found: ignore }
