@@ -41,6 +41,7 @@ struct DogEditor: View {
     @State private var months = 36
     @State private var isMale = true
     @State private var coatIndex = 0
+    @State private var tailRest: Double?
     @State private var ownerCall = ""
     @State private var isLoaded = false
 
@@ -51,7 +52,7 @@ struct DogEditor: View {
     var body: some View {
         Form {
             Section {
-                DogFigure(look: DogLook(name: trimmed.isEmpty ? "강아지" : trimmed, breed: breed, months: shownMonths, coatIndex: coatIndex, isMale: isMale, tailRest: dog?.tailRest))
+                DogFigure(look: DogLook(name: trimmed.isEmpty ? "강아지" : trimmed, breed: breed, months: shownMonths, coatIndex: coatIndex, isMale: isMale, tailRest: tailRest))
                     .frame(height: 170)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color(hex: "#A9C4C9"))
@@ -66,6 +67,7 @@ struct DogEditor: View {
                     Text("남자아이").tag(true)
                     Text("여자아이").tag(false)
                 }
+                Toggle("평소에 꼬리를 내리고 다녀요", isOn: .init(get: { tailRest != nil }, set: { tailRest = $0 ? Dog.lowTail : nil }))
             }
             Section {
                 Toggle("생일을 알아요", isOn: $knowsBirthday)
@@ -108,6 +110,7 @@ struct DogEditor: View {
         months = max(1, Int(dog.months()))
         isMale = dog.isMale
         coatIndex = dog.coatIndex
+        tailRest = dog.tailRest
     }
 
     private func save() {
@@ -122,8 +125,11 @@ struct DogEditor: View {
             dog.isBirthdayEstimated = !knowsBirthday
             dog.isMale = isMale
             dog.coatIndex = coatIndex
+            dog.tailRest = tailRest
         } else {
-            context.insert(Dog(name: trimmed, breedID: breedID, birthday: born, isBirthdayEstimated: !knowsBirthday, isMale: isMale, coatIndex: coatIndex))
+            let new = Dog(name: trimmed, breedID: breedID, birthday: born, isBirthdayEstimated: !knowsBirthday, isMale: isMale, coatIndex: coatIndex)
+            new.tailRest = tailRest
+            context.insert(new)
             app.preferences.ownerCall = ownerCall
         }
         if app.commit() { dismiss() }

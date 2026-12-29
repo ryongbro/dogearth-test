@@ -22,7 +22,7 @@ enum Demo {
     private static func fill(_ context: ModelContext) {
         let cal = Calendar.current, now = Date.now
         let dog = Dog(name: "위스키", breedID: "husky", birthday: cal.date(byAdding: .month, value: -52, to: now)!, isBirthdayEstimated: false, isMale: true, coatIndex: 1)
-        dog.tailRest = -64
+        dog.tailRest = Dog.lowTail
         dog.recallStartedAt = cal.date(byAdding: .day, value: -12, to: now)
         dog.createdAt = cal.date(byAdding: .day, value: -40, to: now)!
         context.insert(dog)

@@ -52,6 +52,11 @@ import SwiftData
     }
 }
 
+extension Dog {
+    /// 평소 꼬리를 내리고 다니는 아이의 꼬리 높이(도).
+    static let lowTail = -64.0
+}
+
 @Model final class Walk {
     var id: UUID = UUID()
     var startedAt: Date = Date()
