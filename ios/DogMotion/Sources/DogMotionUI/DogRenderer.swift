@@ -24,7 +24,7 @@ final class DogRenderer {
 
     let device: MTLDevice, queue: MTLCommandQueue
     private let fur, hair, part, ground: MTLRenderPipelineState, solidDepth, softDepth, noDepth: MTLDepthStencilState, ball, ring, lid: GPUShape
-    private var skin: Skin?, target: V3?, blink = 2.0, drops: [(p: V3, v: Double, age: Double, a: Float)] = [], colors: [String: SIMD3<Float>] = [:]
+    private var skin: Skin?, target: V3?, blink = 2.0, deep = 0.5, drops: [(p: V3, v: Double, age: Double, a: Float)] = [], colors: [String: SIMD3<Float>] = [:]
     let dog: Dog
     var camera = DogCamera(), collar: String? = "#c8202b", onEvent: ((DogEvent) -> Void)?
     var isReady: Bool { skin != nil }
@@ -55,7 +55,9 @@ final class DogRenderer {
 
     func advance(_ dt: Double) {
         guard dt > 0 else { return }
-        dog.step(dt); blink -= dt; if blink < -0.13 { blink = Double.random(in: 1.6...5) }
+        dog.step(dt); blink -= dt; if blink < -0.17 {                      // 개는 대부분 눈을 다 감지 않고 살짝만 깜빡인다
+            blink = Double.random(in: 0...1) < 0.15 ? 0.25 : Double.random(in: 2.5...8.5); deep = Double.random(in: 0...1) < 0.25 ? 1 : Double.random(in: 0.35...0.65)
+        }
         for i in drops.indices { drops[i].age += dt; drops[i].v -= 9.8 * dt; drops[i].p.y = max(0.018 * dog.body.H, drops[i].p.y + drops[i].v * dt); if drops[i].p.y <= 0.0181 * dog.body.H { drops[i].v = 0 } }
         drops.removeAll { $0.age > 25 || abs($0.p.x - dog.pos.x) + abs($0.p.z - dog.pos.z) > 4 }
         for e in dog.events { if case .poop(let at) = e { drops.append((V3(at.x, at.y - 0.06 * dog.body.H, at.z), 0, 0, Float.random(in: 0...3))) }; onEvent?(e) }
@@ -125,7 +127,7 @@ final class DogRenderer {
         func at(_ m: simd_float4x4, _ p: SIMD3<Float>, _ z: SIMD3<Float>) -> simd_float4x4 { m * .move(p.x, p.y, p.z) * .scale(z.x, z.y, z.z) }
         let L = s.look, head = bone("head"), jaw = bone("jaw"), hs = Float(L.headSize), H = Float(L.H), nx = Float(L.noseX), Y = SIMD3<Float>(0, 1, 0), Z = SIMD3<Float>(0, 0, 1), dark = color("#1b1512")
         // 눈: 눈꺼풀이 위아래에서 덮는다. 웃을 때는 아래 눈꺼풀이 살짝 올라온다
-        let shut = blink < 0 ? Float(sin(Double.pi * min(1, -blink / 0.13))) : 0, smile = Float(min(1, o.mouth * 1.6))
+        let shut = blink < 0 ? Float(deep * (blink > -0.055 ? -blink / 0.055 : pow(1 - min(1, (-blink - 0.055) / 0.115), 1.5))) : 0, smile = Float(min(1, o.mouth * 1.6))
         for e in L.eyes {
             let r = Float(e.r), sd = Float(e.side), p = e.p.float, E = head * .move(p.x, p.y, p.z) * .turn(Y, -sd * Float(e.yaw))
             draw(enc, ball, at(E, .zero, SIMD3(repeating: r)), color("#3a2a20"), gloss: 0.2); draw(enc, ball, at(E, SIMD3(r * 0.14, 0, 0), SIMD3(0.89, 0.86, 0.86) * r), color(L.eye), gloss: 0.5)
