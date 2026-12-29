@@ -11,3 +11,4 @@ for line in source.split(separator: "\n") where line.trimmingCharacters(in: .whi
 }
 print("분류기가 아는 이름 \(known.count)개. 없는 이름: \(missing)")
 print("전체:", known.sorted().joined(separator: " "))
+if !missing.isEmpty { exit(1) }

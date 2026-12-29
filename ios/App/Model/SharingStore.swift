@@ -236,7 +236,7 @@ import Security
 
 /// 로그인 토큰은 이 기기의 키체인에만 둔다.
 nonisolated enum TokenVault {
-    private static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "kr.dogearth.sharing", kSecAttrAccount as String: "tokens"]
+    private static var query: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "kr.dogearth.sharing", kSecAttrAccount as String: "tokens"] }
 
     static func load() -> AuthTokens? {
         var q = query
