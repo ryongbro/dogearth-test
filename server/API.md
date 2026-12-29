@@ -4,17 +4,18 @@
 
 ## 공통
 
-- 시각은 ISO 8601 UTC, 좌표는 WGS84 위도(`lat`)·경도(`lng`), id는 UUID 소문자입니다.
+- 시각은 ISO 8601 UTC입니다. 응답은 항상 초 단위까지(`2027-01-02T11:30:00Z`)라 Swift의 `.iso8601`로 바로 읽힙니다. 보낼 때는 소수점 초도 받습니다.
+- 좌표는 WGS84 위도(`lat`)·경도(`lng`), id는 UUID 소문자입니다.
 - 모든 기능은 `POST {SUPABASE_URL}/rest/v1/rpc/{함수 이름}` 이고 본문은 JSON 객체입니다. 인자가 없으면 `{}`를 보냅니다.
 - 헤더: `apikey: {공개용 키}`, `Authorization: Bearer {access_token}`, `Content-Type: application/json`
-- `me`, `current_policies`, `register`, `export_my_data`를 뺀 모든 함수는 가입(`register`)을 마쳐야 부를 수 있습니다.
+- `me`, `current_policies`, `register`, `export_my_data`, `delete_my_account`를 뺀 모든 함수는 가입(`register`)을 마쳐야 부를 수 있습니다.
 - 성공은 HTTP 200과 JSON입니다. 돌려줄 값이 없으면 `{"ok": true}`입니다.
 - 테이블은 직접 읽거나 쓸 수 없습니다.
 
 ### 오류
 
 ```json
-{ "code": "PT409", "message": "nickname_invalid", "details": null, "hint": "닉네임은 1~20자로 적어 주세요." }
+{ "code": "PT400", "message": "nickname_invalid", "details": null, "hint": "닉네임은 1~20자로 적어 주세요." }
 ```
 
 앱은 **`message`로 구분**합니다. `hint`는 화면에 그대로 써도 되는 한국어 문장입니다.
@@ -26,7 +27,7 @@
 | `consent_required` | 400 | 필수 동의가 빠짐 |
 | `policy_outdated` | 409 | 약관이 바뀜. `current_policies`를 다시 읽고 동의를 다시 받기 |
 | `nickname_invalid` | 400 | 닉네임이 1~20자가 아님 |
-| `dog_invalid` | 400 | 강아지 정보가 형식에 맞지 않음 |
+| `dog_invalid` | 400 | 강아지 정보가 형식에 맞지 않거나 다른 회원이 쓰는 `id` |
 | `dog_limit` | 409 | 강아지는 10마리까지 |
 | `not_found` | 404 | 없는 대상 |
 | `invite_invalid` | 404 | 없거나, 만료됐거나, 이미 쓴 초대. 차단 관계도 이 오류로 답해 차단 사실을 숨김 |
@@ -34,7 +35,7 @@
 | `invite_limit` | 429 | 살아 있는 초대가 20개를 넘음 |
 | `location_consent_required` | 403 | 위치 공유 동의가 없거나 옛 버전 |
 | `viewers_invalid` | 400 | 볼 사람이 비었거나 50명을 넘거나 친구가 아닌 사람이 있음 |
-| `mode_invalid` | 400 | 공유 종류가 `walk`, `hour`가 아님 |
+| `mode_invalid` | 400 | 공유 종류가 `walk`, `hour`가 아니거나 초대 종류가 `qr`, `link`가 아님 |
 | `share_ended` | 410 | 끝난 공유. 앱은 위치 전송을 바로 멈춤 |
 | `position_invalid` | 400 | 좌표 범위나 시각이 잘못됨 |
 | `reason_invalid` | 400 | 신고 이유가 목록에 없음 |
@@ -95,7 +96,7 @@ POST {SUPABASE_URL}/auth/v1/token?grant_type=id_token
 `location`은 고른 친구에게 위치를 제공하는 동의, `location_notice`는 열람 알림을 모아서 받는 동의입니다. 처음 공유를 켤 때 따로 받습니다. `{ "p_agreed": false }`이면 철회이고, 공유를 끝내고 위치와 열람 기록을 지웁니다. 응답은 `me`와 같습니다.
 
 ### `export_my_data` `{}`
-서버에 있는 내 정보 전부를 JSON 하나로 돌려줍니다. 그대로 파일로 저장하게 하면 됩니다.
+서버에 있는 내 정보 전부를 JSON 하나로 돌려줍니다. 화면에서 해석하지 말고 그대로 파일로 저장하게 하면 됩니다.
 
 ## 친구
 
@@ -172,6 +173,6 @@ POST {SUPABASE_URL}/functions/v1/delete-account
 { "apple_authorization_code": "..." }
 → { "ok": true, "apple_revoked": true }
 ```
-탈퇴 직전에 애플 로그인을 한 번 더 받아 새 `authorizationCode`를 보냅니다. 코드가 없어도 탈퇴는 됩니다. `apple_revoked`가 `false`이면 아이폰 설정에서 Apple로 로그인 연결을 직접 끊는 방법을 안내합니다. 서버의 회원 정보, 강아지, 친구 관계, 공유, 내 위치 열람 기록이 바로 지워지며 되돌릴 수 없습니다.
+탈퇴 직전에 애플 로그인을 한 번 더 받아 새 `authorizationCode`를 보냅니다. 코드가 없어도 탈퇴는 됩니다. `apple_revoked`가 `false`이면 아이폰 설정에서 Apple로 로그인 연결을 직접 끊는 방법을 안내합니다. 이 주소가 응답하지 않을 때는 `rpc/delete_my_account` `{}`를 불러도 계정이 지워집니다(애플 연결은 남음). 서버의 회원 정보, 강아지, 친구 관계, 공유, 내 위치 열람 기록이 바로 지워지며 되돌릴 수 없습니다. 친구가 받는 열람 기록에는 탈퇴한 사람이 본 당시 닉네임으로 최대 6개월 남습니다. 탈퇴 화면에 함께 안내해 주세요.
 
 오류는 `{ "message": "unauthorized" }`(401) 또는 `{ "message": "delete_failed" }`(500)입니다.
