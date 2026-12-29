@@ -68,8 +68,7 @@ nonisolated final class Screenshots: XCTestCase {
         app.tabBars.buttons["산책"].tap()
         stroll(0..<1)
         app.buttons["start-walk"].tap()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(boundBy: 1)
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        allowLocation()
         XCTAssert(app.buttons["end-walk"].waitForExistence(timeout: 10))
         stroll(0..<13)
         shoot("20-walking")
@@ -82,6 +81,38 @@ nonisolated final class Screenshots: XCTestCase {
         XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 10))
         sleep(4)
         shoot("22-after-walk")
+    }
+
+    @MainActor private func allowLocation() {
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(boundBy: 1)
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+    }
+
+    @MainActor func testDetailsAndSharing() {
+        stroll(0..<1)
+        let app = launch()
+        XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 20))
+        app.tabBars.buttons["친구"].tap()
+        app.buttons["내 초대 보여 주기"].tap()
+        sleep(4)
+        shoot("40-invite")
+        app.buttons["닫기"].firstMatch.tap()
+        app.tabBars.buttons["기록"].tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", 산책 1번")).allElementsBoundByIndex.last?.tap()
+        app.scrollViews.firstMatch.swipeUp()
+        sleep(1)
+        shoot("41-day")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "km, ")).firstMatch.tap()
+        sleep(6)
+        shoot("42-walk-detail")
+        app.tabBars.buttons["산책"].tap()
+        app.buttons["start-walk"].tap()
+        allowLocation()
+        let share = app.buttons["위치 공유"]
+        XCTAssert(share.waitForExistence(timeout: 10))
+        share.tap()
+        sleep(3)
+        shoot("43-share-consent")
     }
 
     @MainActor func testNightAndTools() {
