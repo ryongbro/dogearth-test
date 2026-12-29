@@ -11,7 +11,7 @@ public struct DogBody: Sendable {
     var pawF = 0.075, pawH = 0.072, zF = 0.0, zH = 0.0, zHf = 0.0, T = 0.0
     var V: [(Double, Double)] = [], c7 = (0.13, -0.19), neck = 0.0, head = 0.0, snout = 0.0, tail = 0.0
     var tb: (Double, Double)?, tailGap = 0.022, sink = 0.0, pk = 1.0
-    var fx0 = -0.005, hx0 = -0.075, gf = -0.055, gh = -0.12, dHa = 0.0
+    var fx0 = -0.005, hx0 = -0.118, gf = -0.055, gh = -0.12, dHa = 0.0
     var L = 0.0, scale = 1.0, youngMale = false
 
     /// 개월 수 → 몸무게 비율(곰페르츠 성장 곡선)

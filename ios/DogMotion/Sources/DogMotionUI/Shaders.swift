@@ -28,7 +28,8 @@ vertex Out furVertex(uint v [[vertex_id]], uint inst [[instance_id]], const devi
 fragment float4 furFragment(Out i [[stage_in]], constant Frame &f [[buffer(0)]]) {      // 바탕(겹 0)은 불투명, 나머지 겹은 안쪽부터 반투명하게 덧칠한다
   float3 c = i.c; float a = 1., m = f.fur.w;
   if (i.layer > 0.) {
-    float3 q = i.r * f.fur.y * float3(.62, 1.3, 1.3); q += .9 * sin(q.yzx * .43 + 1.3 * sin(q.zxy * .29)); float3 cell = floor(q), d = fract(q) - .5; float h = hash(cell), k = (.40 + .66 * h) * (1. - .9 * dot(d, d)) - i.layer, w = min(length(fwidth(q)), 1.4) * .42 + .10;
+    float3 q = i.r * f.fur.y * float3(.62, 1.3, 1.3); q += .9 * sin(q.yzx * .43 + 1.3 * sin(q.zxy * .29)); float3 fw = fwidth(q); q.y += 1.7 * sin(q.z * .23 + q.x * .17); q.z += 9. * hash(float3(floor(q.y), 3., 7.)); q.x += 9. * hash(float3(floor(q.y), floor(q.z), 5.));   // 줄마다 어긋나게 해서 격자무늬를 없앤다
+    float3 cell = floor(q), d = fract(q) - .5; float h = hash(cell); d -= (fract(h * float3(13.7, 37.3, 71.1)) - .5) * .5; float k = (.40 + .66 * h) * (1. - .9 * dot(d, d)) - i.layer, w = min(length(fw), 1.4) * .42 + .10;
     float face = abs(dot(normalize(i.n), normalize(f.eye.xyz - i.w)));
     a = smoothstep(-w, w, k) * mix(1., .62, i.layer) * mix(1., smoothstep(0., .45, face), .75 * i.layer) * smoothstep(m, m * 2., i.fur); if (i.fur < m || a < .02) discard_fragment();
     c *= .66 + .44 * i.layer + .26 * (h - .5) * smoothstep(m, m * 5., i.fur);

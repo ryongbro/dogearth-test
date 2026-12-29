@@ -20,17 +20,17 @@ final class DogRenderer {
     private struct Frame { var vp: simd_float4x4, eye: SIMD4<Float>, fur: SIMD4<Float> }
     private struct Part { var m: simd_float4x4, n0: SIMD4<Float>, n1: SIMD4<Float>, n2: SIMD4<Float>, color: SIMD4<Float> }
     private struct Fur { let pos, nor, col, ji, jw, idx: MTLBuffer, count: Int }
-    private struct Skin { let body: Fur, ears: [Fur], unbind: [simd_float4x4], look: DogMesh.Look }
+    private struct Skin { let body: Fur, band: Fur?, ears: [Fur], unbind: [simd_float4x4], look: DogMesh.Look }
 
     let device: MTLDevice, queue: MTLCommandQueue
-    private let fur, hair, part, ground: MTLRenderPipelineState, solidDepth, softDepth, noDepth: MTLDepthStencilState, ball, ring, lid: GPUShape
-    private var skin: Skin?, target: V3?, blink = 2.0, deep = 0.5, drops: [(p: V3, v: Double, age: Double, a: Float)] = [], colors: [String: SIMD3<Float>] = [:]
+    private let fur, hair, part, ground: MTLRenderPipelineState, solidDepth, softDepth, noDepth: MTLDepthStencilState, ball, lid: GPUShape
+    private var skin: Skin?, strap: (color: String, buffer: MTLBuffer)?, wide = 0.0, target: V3?, blink = 2.0, deep = 0.5, drops: [(p: V3, v: Double, age: Double, a: Float)] = [], colors: [String: SIMD3<Float>] = [:]
     let dog: Dog
     var camera = DogCamera(), collar: String? = "#c8202b", onEvent: ((DogEvent) -> Void)?
     var isReady: Bool { skin != nil }
 
     init?(device: MTLDevice, dog: Dog) {
-        guard let q = device.makeCommandQueue(), let lib = try? device.makeLibrary(source: dogShaderSource, options: nil), let b = GPUShape(device, .sphere()), let r = GPUShape(device, .ring()), let l = GPUShape(device, .cap()) else { return nil }
+        guard let q = device.makeCommandQueue(), let lib = try? device.makeLibrary(source: dogShaderSource, options: nil), let b = GPUShape(device, .sphere()), let l = GPUShape(device, .cap()) else { return nil }
         func pipe(_ v: String, _ f: String, blend: Bool = false) -> MTLRenderPipelineState? {
             let d = MTLRenderPipelineDescriptor(); d.vertexFunction = lib.makeFunction(name: v); d.fragmentFunction = lib.makeFunction(name: f); d.rasterSampleCount = Self.samples; d.depthAttachmentPixelFormat = Self.depth
             let c = d.colorAttachments[0]!; c.pixelFormat = Self.format
@@ -39,7 +39,7 @@ final class DogRenderer {
         }
         func depthState(_ test: Bool, write: Bool) -> MTLDepthStencilState? { let d = MTLDepthStencilDescriptor(); d.depthCompareFunction = test ? .less : .always; d.isDepthWriteEnabled = write; return device.makeDepthStencilState(descriptor: d) }
         guard let f = pipe("furVertex", "furFragment"), let h = pipe("furVertex", "furFragment", blend: true), let p = pipe("partVertex", "partFragment"), let g = pipe("groundVertex", "groundFragment", blend: true), let on = depthState(true, write: true), let half = depthState(true, write: false), let off = depthState(false, write: false) else { return nil }
-        self.device = device; queue = q; fur = f; hair = h; part = p; ground = g; solidDepth = on; softDepth = half; noDepth = off; ball = b; ring = r; lid = l; self.dog = dog
+        self.device = device; queue = q; fur = f; hair = h; part = p; ground = g; solidDepth = on; softDepth = half; noDepth = off; ball = b; lid = l; self.dog = dog
     }
 
     /// 새 겉모습으로 바꾼다. 하던 동작은 이어진다
@@ -50,7 +50,8 @@ final class DogRenderer {
         }
         guard let body = load(m.positions, m.normals, m.colors, m.joints, m.weights, m.indices) else { return }
         let ears = m.look.ears.compactMap { e in load(e.positions, e.normals, e.colors, Array(repeating: .zero, count: e.positions.count), Array(repeating: SIMD4(1, 0, 0, 0), count: e.positions.count), e.indices) }
-        skin = Skin(body: body, ears: ears, unbind: m.bind.map { simd_float4x4($0.B, $0.p, .zero).inverse }, look: m.look); target = nil
+        let w = m.look.band, band = load(w.positions, w.normals, Array(repeating: .zero, count: w.positions.count), w.joints, w.weights, w.indices); strap = nil
+        skin = Skin(body: body, band: band, ears: ears, unbind: m.bind.map { simd_float4x4($0.B, $0.p, .zero).inverse }, look: m.look); target = nil
     }
 
     func advance(_ dt: Double) {
@@ -74,7 +75,7 @@ final class DogRenderer {
         let o = dog.frame, H = dog.body.H, mid = o.hip.mix(o.pivot, 0.5), wantY = (o.hip.y + o.pivot.y) * 0.26 + H * 0.06
         var t = target ?? V3(mid.x, wantY, mid.z); let k = 1 - exp(-dt * 14)
         t.x += (mid.x - t.x) * k; t.z += (mid.z - t.z) * k; t.y += (wantY - t.y) * k * 0.4; target = t
-        let O = V3(t.x, 0, t.z), aspect = Double(size.width / size.height), fov = Double.pi / 6, dist = camera.zoom * dog.framing / (2 * tan(fov / 2)) / min(aspect * 0.62, 1)
+        let O = V3(t.x, 0, t.z), aspect = Double(size.width / size.height), fov = Double.pi / 6, dist = camera.zoom * max(dog.framing / (2 * tan(fov / 2)) / min(aspect * 0.62, 1), fit(o, t, aspect: aspect, slope: tan(fov / 2), dt: dt))
         let cp = cos(camera.pitch), eye = SIMD3<Float>(Float(-dist * sin(camera.yaw) * cp), Float(t.y + dist * sin(camera.pitch)), Float(dist * cos(camera.yaw) * cp))
         let vp = simd_float4x4.perspective(fov: Float(fov), aspect: Float(aspect), near: Float(dist * 0.2), far: Float(dist * 3)) * .look(from: eye, to: SIMD3(0, Float(t.y), 0))
         // 작게 보일수록 털 겹을 줄이고 무늬를 키워 자글거림을 막는다
@@ -104,9 +105,25 @@ final class DogRenderer {
             coats.append((e, [m], min(layers, 7)))
         }
         for c in coats { coat(enc, c.0, c.1, 0..<1) }
+        if let c = collar, let b = s.band {
+            if strap?.color != c { strap = device.make([SIMD4<Float>](repeating: SIMD4(color(c), 0), count: s.look.band.positions.count)).map { (color: c, buffer: $0) } }
+            if let k = strap { coat(enc, Fur(pos: b.pos, nor: b.nor, col: k.buffer, ji: b.ji, jw: b.jw, idx: b.idx, count: b.count), bones, 0..<1) }
+        }
         enc.setRenderPipelineState(part); face(enc, s, o, O); extras(enc, o, O)
         // 털은 불투명한 것을 모두 그린 뒤 안쪽 겹부터 반투명하게 덧칠한다
         enc.setRenderPipelineState(hair); enc.setDepthStencilState(softDepth); for c in coats { coat(enc, c.0, c.1, 1..<(c.2 + 1)) }
+    }
+
+    /// 코끝부터 꼬리 끝까지 화면 안에 들어오는 거리. 달리며 몸이 늘어나면 바로 물러나고 천천히 돌아온다
+    private func fit(_ o: DogFrame, _ t: V3, aspect: Double, slope: Double, dt: Double) -> Double {
+        let H = dog.body.H, cy = cos(camera.yaw), sy = sin(camera.yaw), cp = cos(camera.pitch), sp = sin(camera.pitch); var need = 0.0
+        func see(_ p: V3, _ r: Double) {
+            let x = p.x - t.x, y = p.y - t.y, z = p.z - t.z, f = -x * sy + z * cy, u = abs(x * cy + z * sy) + r * H, v = abs(y * cp - f * sp) + r * H
+            need = max(need, max(u / aspect, v) * 1.06 / slope + y * sp + f * cp)
+        }
+        see(o.nose, 0.06); if let h = o.bones.first(where: { $0.name == "head" }) { see(V3(h.p.x + h.B.y.x * 0.24 * H, h.p.y + h.B.y.y * 0.24 * H, h.p.z + h.B.y.z * 0.24 * H), 0.06) }
+        for p in o.tail { see(p, 0.09) }; see(o.hip, 0.22); see(o.pivot, 0.22); for p in o.toes { see(p, 0.06) }
+        wide = wide == 0 || dt == 0 ? need : wide + (need - wide) * (1 - exp(-dt * (need > wide ? 8 : 0.5))); return wide
     }
 
     /// 털이 난 겉면 하나에서 정한 겹들을 그린다(0은 바탕)
@@ -134,13 +151,17 @@ final class DogRenderer {
             draw(enc, ball, at(E, SIMD3(r * 0.50, 0, 0), SIMD3(0.56, 0.46, 0.46) * r), color("#050403"), gloss: 0.6); draw(enc, ball, at(E, SIMD3(r * 0.97, r * 0.30, -sd * r * 0.22), SIMD3(0.1, 0.12, 0.12) * r), SIMD3(repeating: 1.6))
             draw(enc, lid, E * .turn(Z, (0.56 - 0.10 * smile) * (1 - shut)) * .scale(r * 1.09, r * 1.09, r * 1.12), dark); draw(enc, lid, E * .turn(Z, -(0.62 - 0.26 * smile) * (1 - shut * 0.8)) * .scale(r * 1.08, -r * 1.08, r * 1.11), dark)
         }
-        let N = L.nose.float, wide = Float(L.noseWide), black = color("#1a1412")
-        draw(enc, ball, at(head, SIMD3(N.x, N.y + 0.012 * hs, 0), SIMD3(0.075, 0.062, 0.080 * wide) * hs), black, gloss: 0.12); draw(enc, ball, at(head, SIMD3(N.x - 0.012 * hs, N.y - 0.022 * hs, 0), SIMD3(0.064, 0.048, 0.058 * wide) * hs), black, gloss: 0.12)
-        for sd: Float in [-1, 1] { draw(enc, ball, at(head, SIMD3(N.x + 0.052 * hs, N.y - 0.004 * hs, sd * 0.038 * wide * hs), SIMD3(0.020, 0.017, 0.022) * hs), color("#050303")) }
-        if o.mouth > 0.15 { draw(enc, ball, at(jaw, SIMD3((nx - hs * 0.12) * 0.48, hs * 0.085, 0), SIMD3((nx - hs * 0.13) * 0.42, hs * 0.024, hs * 0.08)), color("#d9787f"), gloss: 0.1) }
-        if let collar {
-            let neck = bone("neck1"), c = L.collar, a = Float(c.x), b = Float(c.y), ry = Float(c.ry), rz = Float(c.rz)
-            draw(enc, ring, neck * .move(a, b, 0) * .turn(Y, .pi / 2) * .scale(rz, ry, 0.2 * H), color(collar), gloss: 0.05); draw(enc, ball, at(neck, SIMD3(a + 0.01 * H, b - ry - 0.012 * H, 0), SIMD3(0.006, 0.022, 0.022) * H), color("#f0c243"), gloss: 0.5)
+        let N = L.nose.float, wide = Float(L.noseWide), ns = hs * Float(L.noseScale), black = color("#1a1412")
+        draw(enc, ball, at(head, SIMD3(N.x, N.y + 0.012 * hs, 0), SIMD3(0.075, 0.062, 0.080 * wide) * ns), black, gloss: 0.12); draw(enc, ball, at(head, SIMD3(N.x - 0.012 * hs, N.y - 0.022 * hs, 0), SIMD3(0.064, 0.048, 0.058 * wide) * ns), black, gloss: 0.12)
+        for sd: Float in [-1, 1] { draw(enc, ball, at(head, SIMD3(N.x + 0.052 * ns, N.y - 0.004 * hs, sd * 0.038 * wide * ns), SIMD3(0.020, 0.017, 0.022) * ns), color("#050303")) }
+        if o.mouth > 0.15, let q = L.tongue {                                 // 털에 덮인 입은 안쪽을 어둡게 두고 혀끝을 아래로 늘어뜨린다
+            let x = nx - hs * Float(q[0]), y = hs * Float(q[1])
+            draw(enc, ball, at(jaw, SIMD3(x - 0.02 * hs, y + 0.022 * hs, 0), SIMD3(0.15, 0.055, 0.15) * hs), color("#2a1210"))
+            draw(enc, ball, jaw * .move(x + 0.055 * hs, y - 0.012 * hs, 0) * .turn(Z, -0.42) * .scale(0.165 * hs, 0.030 * hs, 0.088 * hs), color("#d9707e"), gloss: 0.1)
+        } else if o.mouth > 0.15 { draw(enc, ball, at(jaw, SIMD3((nx - hs * 0.12) * 0.48, hs * 0.085, 0), SIMD3((nx - hs * 0.13) * 0.42, hs * 0.024, hs * 0.08)), color("#d9787f"), gloss: 0.1) }
+        if collar != nil {
+            let neck = bone("neck1"), c = L.collar, a = Float(c.x), b = Float(c.y), ry = Float(c.ry)
+            draw(enc, ball, at(neck, SIMD3(a + 0.01 * H, b - ry - 0.012 * H, 0), SIMD3(0.006, 0.022, 0.022) * H), color("#f0c243"), gloss: 0.5)
         }
     }
 

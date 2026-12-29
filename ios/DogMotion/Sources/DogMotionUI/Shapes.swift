@@ -15,14 +15,6 @@ struct Solid {
         } }
         s.grid(w, h); return s
     }
-    static func ring(tube: Float = 0.085) -> Solid {
-        var s = Solid(); let w = 36, h = 8
-        for j in 0...h { for i in 0...w {
-            let a = Float(i) / Float(w) * 2 * .pi, b = -Float(j) / Float(h) * 2 * .pi, c = SIMD3<Float>(cos(a), sin(a), 0), n = c * cos(b) + SIMD3(0, 0, sin(b))
-            s.pos.append(c + n * tube); s.nor.append(n)
-        } }
-        s.grid(w, h); return s
-    }
     /// 눈꺼풀: 위쪽 반구
     static func cap() -> Solid {
         var s = Solid(); let w = 22, h = 8
