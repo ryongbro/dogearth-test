@@ -19,7 +19,7 @@ struct SettingsView: View {
                     LabeledContent("나를 부르는 말") { TextField("엄마, 아빠, 누나", text: $prefs.ownerCall).multilineTextAlignment(.trailing) }
                 }
                 Section {
-                    Toggle("산책할 시간에 알리기", isOn: .init(get: { prefs.reminders.isOn }, set: setReminders))
+                    Toggle("산책할 시간에 알리기", isOn: .init(get: { prefs.reminders.isOn }, set: { setReminders($0) }))
                     if prefs.reminders.isOn {
                         Picker("시간", selection: .init(get: { prefs.reminders.timing == .usual }, set: { usual in
                             prefs.reminders.timing = usual ? .usual : .fixed(minuteOfDay: 19 * 60)
