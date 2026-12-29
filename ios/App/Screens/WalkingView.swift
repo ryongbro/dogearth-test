@@ -19,6 +19,8 @@ struct WalkingView: View {
     @State private var camera = MapCameraPosition.userLocation(fallback: .automatic)
     @State private var isConfirmingEnd = false
     @State private var showShare = false
+    @State private var showCamera = false
+    @State private var photoFailed = false
     @State private var undoable: WalkMark?
 
     var body: some View {
@@ -44,6 +46,8 @@ struct WalkingView: View {
             .safeAreaInset(edge: .top) { banner }
             .safeAreaInset(edge: .bottom) { panel(s) }
             .sheet(isPresented: $showShare) { ShareLocationView() }
+            .fullScreenCover(isPresented: $showCamera) { CameraPicker(onPhoto: keep).ignoresSafeArea() }
+            .alert("사진을 저장하지 못했어요", isPresented: $photoFailed) { Button("확인") {} } message: { Text("아이폰 저장 공간을 확인한 뒤 다시 찍어 주세요.") }
             .onAppear { look = app.walkingDogs.first?.look(walks: walks, notes: notes) }
             .sensoryFeedback(.success, trigger: s.marks.count)
         }
@@ -90,6 +94,9 @@ struct WalkingView: View {
                 markButton(.pee, "소변", "drop")
                 markButton(.poop, "대변", "leaf")
                 markButton(.water, "물", "waterbottle")
+                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    Button { showCamera = true } label: { PanelIcon(title: "사진", icon: "camera", isOn: false) }.buttonStyle(.plain)
+                }
                 shareButton
             }
             if let m = undoable {
@@ -149,6 +156,14 @@ struct WalkingView: View {
 
     private func markButton(_ kind: WalkMark.Kind, _ title: String, _ icon: String) -> some View {
         Button { undoable = app.recorder.mark(kind) } label: { PanelIcon(title: title, icon: icon, isOn: false) }.buttonStyle(.plain)
+    }
+
+    private func keep(_ image: UIImage) {
+        guard let small = image.jpegData(compressionQuality: 0.95).flatMap(PhotoData.shrink), let m = app.recorder.addPhoto(small) else {
+            photoFailed = true
+            return
+        }
+        undoable = m
     }
 
     private var shareButton: some View {

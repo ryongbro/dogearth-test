@@ -18,6 +18,7 @@ import Observation
     @ObservationIgnored var onPoint: ((TrackPoint) -> Void)?
     @ObservationIgnored private let manager = CLLocationManager()
     @ObservationIgnored private let journal: WalkJournal
+    @ObservationIgnored private let photoFolder: URL
     @ObservationIgnored private var background: CLBackgroundActivitySession?
     @ObservationIgnored private var activity: Activity<WalkActivityAttributes>?
     @ObservationIgnored private var activityUpdatedAt = Date.distantPast
@@ -25,6 +26,7 @@ import Observation
 
     init(journalURL: URL = .applicationSupportDirectory.appendingPathComponent("walk.jsonl")) {
         journal = WalkJournal(url: journalURL)
+        photoFolder = journalURL.deletingLastPathComponent().appendingPathComponent("walk-photos", isDirectory: true)
         authorization = manager.authorizationStatus
         super.init()
         manager.delegate = self
@@ -97,7 +99,25 @@ import Observation
         return m
     }
 
-    func undo(_ mark: WalkMark) { record(.unmarked(id: mark.id, at: .now)) }
+    func undo(_ mark: WalkMark) {
+        record(.unmarked(id: mark.id, at: .now))
+        if mark.kind == .photo { try? FileManager.default.removeItem(at: photoURL(mark.id)) }
+    }
+
+    /// 걷는 동안 찍은 사진은 산책을 보관할 때까지 파일로 둔다. 앱이 꺼져도 남는다.
+    func addPhoto(_ data: Data) -> WalkMark? {
+        guard state != nil else { return nil }
+        let m = WalkMark(kind: .photo, at: .now, coordinate: state?.latest?.coordinate)
+        do {
+            try FileManager.default.createDirectory(at: photoFolder, withIntermediateDirectories: true)
+            try data.write(to: photoURL(m.id), options: .atomic)
+        } catch { return nil }
+        record(.marked(m))
+        return m
+    }
+
+    func photoData(_ mark: WalkMark) -> Data? { mark.kind == .photo ? try? Data(contentsOf: photoURL(mark.id)) : nil }
+    private func photoURL(_ id: UUID) -> URL { photoFolder.appendingPathComponent("\(id.uuidString).jpg") }
 
     /// 산책을 끝낸 상태를 돌려준다. 보관함에 저장한 뒤 `discard`를 불러야 기록 파일이 지워진다.
     func finish() -> WalkState? {
@@ -112,7 +132,10 @@ import Observation
         return done
     }
 
-    func discard() { try? journal.clear() }
+    func discard() {
+        try? journal.clear()
+        try? FileManager.default.removeItem(at: photoFolder)
+    }
 
     private func record(_ event: WalkEvent) {
         guard state != nil else { return }

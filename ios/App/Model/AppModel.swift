@@ -74,6 +74,9 @@ import SwiftUI
         let count = (try? context.fetchCount(FetchDescriptor<Walk>())) ?? 0
         let walk = Walk(s, number: count + 1, weather: weather.now)
         context.insert(walk)
+        for m in s.marks {
+            if let data = recorder.photoData(m) { context.insert(Photo(data: data, takenAt: m.at, walk: walk)) }
+        }
         guard commit() else { return nil }
         recorder.discard()
         planReminders()

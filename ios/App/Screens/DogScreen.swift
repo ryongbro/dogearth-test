@@ -62,6 +62,7 @@ private struct GrowthSection: View {
     var dog: Dog
     var recall: Recall?
     @State private var pickingFor: Double?
+    @State private var isPicking = false
     @State private var item: PhotosPickerItem?
 
     init(dog: Dog, recall: Recall?) {
@@ -95,7 +96,7 @@ private struct GrowthSection: View {
             }
             .scrollIndicators(.hidden)
         }
-        .photosPicker(isPresented: .init(get: { pickingFor != nil }, set: { if !$0 { pickingFor = nil } }), selection: $item, matching: .images)
+        .photosPicker(isPresented: $isPicking, selection: $item, matching: .images)
         .onChange(of: item) {
             guard let item, let months = pickingFor else { return }
             self.item = nil
@@ -117,7 +118,10 @@ private struct GrowthSection: View {
     }
 
     private func stop(_ m: Double, isOpen: Bool, isLast: Bool) -> some View {
-        Button { pickingFor = m } label: {
+        Button {
+            pickingFor = m
+            isPicking = true
+        } label: {
             VStack(spacing: 6) {
                 ZStack {
                     if let p = photo(at: m), isOpen, let i = UIImage(data: p.data) {

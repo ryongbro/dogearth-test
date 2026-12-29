@@ -58,6 +58,7 @@ struct PostcardView: View {
 
     @State private var picked: [PhotosPickerItem] = []
     @State private var showCamera = false
+    @State private var photoFailed = false
     @State private var askReminders = false
 
     private static let moods = ["신났어요", "편안했어요", "피곤해했어요", "겁먹었어요"]
@@ -112,6 +113,7 @@ struct PostcardView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("보관하기") { close() }.accessibilityIdentifier("keep-postcard") }
             }
             .onChange(of: picked) { addPicked() }
+            .alert("사진을 읽지 못했어요", isPresented: $photoFailed) { Button("확인") {} } message: { Text("다른 사진을 골라 주세요.") }
             .fullScreenCover(isPresented: $showCamera) { CameraPicker { add($0.jpegData(compressionQuality: 0.95)) }.ignoresSafeArea() }
             .confirmationDialog("산책할 시간에 알려 드릴까요?", isPresented: $askReminders, titleVisibility: .visible) {
                 Button("평소 산책 시간에 알리기") { turnOnReminders() }
@@ -157,7 +159,7 @@ struct PostcardView: View {
 
     private func add(_ data: Data?) {
         guard let small = data.flatMap(PhotoData.shrink) else {
-            app.notice = "사진을 읽지 못했어요."
+            photoFailed = true
             return
         }
         context.insert(Photo(data: small, takenAt: walk.endedAt, walk: walk))

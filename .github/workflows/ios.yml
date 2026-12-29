@@ -8,16 +8,20 @@ permissions:
 jobs:
   app:
     # 공개 저장소에서는 표준 macOS 실행기가 무료다. 저장소를 비공개로 바꾸면 요금이 붙는다.
-    # xcode-27은 대기가 길어 평소에는 macos-26을 쓰고, 출시 준비 때 xcode-27로 다시 확인한다.
-    runs-on: macos-26
+    # xcode-27과 macos-26은 대기가 길어 평소에는 macos-15를 쓰고, 출시 준비 때 xcode-27로 다시 확인한다.
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: 가장 새 Xcode 고르기
+        run: |
+          ls -d /Applications/Xcode_*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          xcodebuild -version
       - name: 음식 분류 이름 확인
         run: swift ios/scripts/check-vision-labels.swift ios/DogEarthCore/Sources/DogEarthCore/FoodGuide.swift
       - name: 앱 빌드
         run: |
-          xcodebuild -version
           xcodebuild build-for-testing -project ios/DogEarth.xcodeproj -scheme DogEarth \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO -quiet > build.log 2>&1 || FAILED=1
@@ -29,7 +33,9 @@ jobs:
           NAME=$(xcrun simctl list devices available | grep -oE "iPhone [0-9]+( Pro)?" | sort -Vu | tail -1)
           xcodebuild test-without-building -project ios/DogEarth.xcodeproj -scheme DogEarth \
             -destination "platform=iOS Simulator,name=$NAME" -derivedDataPath build \
-            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | grep -vE "^$" | tail -60
+            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO -quiet > test.log 2>&1 || FAILED=1
+          tail -60 test.log
+          [ -z "$FAILED" ]
       - name: 갈무리 꺼내기
         if: always()
         run: |
