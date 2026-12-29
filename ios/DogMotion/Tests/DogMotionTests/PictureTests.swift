@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 @Suite struct PictureTests {
     static let shots: [(String, String, Int, DogMove, DogMood, Double, DogCamera)] = [
         ("01-husky-stand", "husky", 36, .stand, .calm, 2, DogCamera()), ("02-weesky-walk", "weesky", 36, .walk, .calm, 2.4, DogCamera(yaw: 0)), ("03-weesky-alert", "weesky", 36, .stand, .alert, 2, DogCamera()),
+        ("14-husky-face", "husky", 36, .stand, .greet, 2, DogCamera(yaw: -0.9, pitch: 0.06, zoom: 0.6)), ("15-weesky-behind", "weesky", 36, .walk, .calm, 2.5, DogCamera(yaw: 1.57, pitch: 0.08, zoom: 0.9)),
         ("04-golden-sit", "golden", 36, .sit, .happy, 2.5, DogCamera()), ("05-husky-puppy", "husky", 2, .stand, .happy, 2, DogCamera()), ("06-corgi-down", "corgi", 36, .down, .calm, 2.5, DogCamera()),
         ("07-beagle-gallop", "beagle", 36, .gallop, .happy, 3, DogCamera(yaw: 0)), ("08-jindo-pee", "jindo", 36, .pee, .calm, 3.6, DogCamera(yaw: 0)), ("09-poodle-poop", "poodle", 36, .poop, .calm, 9.5, DogCamera()),
         ("10-pomeranian-bow", "pomeranian", 24, .bow, .greet, 2, DogCamera()), ("11-gsd-sniff", "gsd", 60, .sniff, .calm, 2, DogCamera(yaw: 0)), ("12-frenchie-old", "frenchie", 156, .stand, .calm, 2, DogCamera()), ("13-map", "jindo", 36, .walk, .calm, 2, .map),

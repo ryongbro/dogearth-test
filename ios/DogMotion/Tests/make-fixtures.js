@@ -9,5 +9,5 @@ for (const [breed, months, sex, rig] of [['husky', 36, 'M', 0], ['weesky', 36, '
   for (const [move, mood, sec] of plan) { d.set({move, mood}); for (let i = 0; i < sec * 60; i++) { const o = d.step(1 / 60); events += d.events.splice(0).length; if (n++ % 47 === 0) frames.push([...o.bones.flatMap(b => [...b.p, ...b.B.x]), ...o.tail[7], ...o.nose, o.ears[0].turn, o.ears[1].flap].map(r)); } }
   runs.push({breed, months, sex, rig: !!rig, events, frames});
 }
-const mesh = [['husky', 36], ['corgi', 3], ['maltese', 150]].map(([b, m]) => { const q = Mesh.build(Dog, plain, b, m), s = a => { let t = 0; for (const x of a) t += x; return t; }; return {breed: b, months: m, verts: q.pos.length / 3, tris: q.ind.length / 3, pos: s(q.pos), col: s(q.col), fur: s(q.fur), si: s(q.si)}; });
+const mesh = [['husky', 36], ['corgi', 3], ['maltese', 150]].map(([b, m]) => { const q = Mesh.build(Dog, plain, b, m), s = a => { let t = 0; for (const x of a) t += x; return t; }; return {breed: b, months: m, verts: q.pos.length / 3, tris: q.ind.length / 3, pos: s(q.pos), col: s(q.col), fur: s(q.fur), si: s(q.si), eye: [...q.eyes[1].p, q.eyes[1].r, ...q.nose.p], ear: [s(q.ears[1].pos), s(q.ears[1].nor), s(q.ears[1].col), s(q.ears[1].fur)]}; });
 fs.writeFileSync(__dirname + '/DogMotionTests/Fixtures/web-engine.json', JSON.stringify({plan, runs, mesh}));

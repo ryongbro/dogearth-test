@@ -7,14 +7,13 @@ import simd
 struct Solid {
     var pos: [SIMD3<Float>] = [], nor: [SIMD3<Float>] = [], idx: [UInt16] = []
 
-    static func sphere(_ w: Int = 20, _ h: Int = 14, shape: ((SIMD3<Float>) -> SIMD3<Float>)? = nil) -> Solid {
+    static func sphere(_ w: Int = 22, _ h: Int = 16) -> Solid {
         var s = Solid()
         for j in 0...h { for i in 0...w {
             let a = Float(i) / Float(w) * 2 * .pi, b = Float(j) / Float(h) * .pi, p = SIMD3<Float>(-cos(a) * sin(b), cos(b), sin(a) * sin(b))
-            s.pos.append(shape?(p) ?? p); s.nor.append(p)
+            s.pos.append(p); s.nor.append(p)
         } }
-        s.grid(w, h); if shape != nil { s.recomputeNormals(w, h) }
-        return s
+        s.grid(w, h); return s
     }
     static func ring(tube: Float = 0.13) -> Solid {
         var s = Solid(); let w = 36, h = 8
@@ -24,22 +23,14 @@ struct Solid {
         } }
         s.grid(w, h); return s
     }
-    static func ear(flop: Bool, length L: Float) -> Solid {
-        sphere(18, 14) { p in
-            let t = (p.y + 1) / 2, r = max((p.x * p.x + p.z * p.z).squareRoot(), 1e-5)
-            let wide: Float = flop ? 0.34 + 0.25 * sin(.pi * pow(1 - t, 0.8)) + 0.1 * t : 0.52 * pow(max(1 - t, 0), 0.72) + 0.03
-            let tip: Float = p.y > -0.98 ? 1 : 0.5, on: Float = r > 1e-4 ? 1 : 0, x = p.x / r * wide * tip * on, z = p.z / r * (flop ? 0.09 : 0.16 * (1 - t * 0.7)) * on
-            return SIMD3(x, flop ? t - 1 : t - 0.08, z) * L
-        }
+    /// 눈꺼풀: 위쪽 반구
+    static func cap() -> Solid {
+        var s = Solid(); let w = 22, h = 8
+        for j in 0...h { for i in 0...w { let a = Float(i) / Float(w) * 2 * .pi, b = Float(j) / Float(h) * .pi / 2, p = SIMD3<Float>(-cos(a) * sin(b), cos(b), sin(a) * sin(b)); s.pos.append(p); s.nor.append(p) } }
+        s.grid(w, h); return s
     }
     private mutating func grid(_ w: Int, _ h: Int) {
         for j in 0..<h { for i in 0..<w { let a = UInt16(j * (w + 1) + i), b = a + 1, c = a + UInt16(w + 1), d = c + 1; idx += [a, c, b, b, c, d] } }
-    }
-    private mutating func recomputeNormals(_ w: Int, _ h: Int) {
-        var n = [SIMD3<Float>](repeating: .zero, count: pos.count)
-        for t in stride(from: 0, to: idx.count, by: 3) { let a = Int(idx[t]), b = Int(idx[t + 1]), c = Int(idx[t + 2]), f = cross(pos[b] - pos[a], pos[c] - pos[a]); n[a] += f; n[b] += f; n[c] += f }
-        for j in 0...h { let a = j * (w + 1), b = a + w, s = n[a] + n[b]; n[a] = s; n[b] = s }      // 이음매
-        nor = zip(n, nor).map { length($0) > 1e-9 ? normalize($0) : $1 }
     }
 }
 

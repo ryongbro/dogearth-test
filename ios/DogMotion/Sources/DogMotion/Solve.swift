@@ -17,7 +17,7 @@ extension Dog {
         let mid = Double.pi * D
         func c1(_ i: Int) -> Double { cos(ph(i) - mid) }
         func c2(_ i: Int) -> Double { cos(2 * (ph(i) - mid)) }
-        func bob(_ a: Int, _ z: Int) -> Double { let s2 = (c2(a) + c2(z)) / 2, s1 = (c1(a) + c1(z)) / 1.5; return go * (w * 0.009 * s2 - t * 0.017 * s2 - g * 0.034 * s1) }
+        func bob(_ a: Int, _ z: Int) -> Double { let s2 = (c2(a) + c2(z)) / 2, s1 = (c1(a) + c1(z)) / 1.5; return go * (w * (br.step?.bob.map { -$0 } ?? 0.009) * s2 - t * 0.017 * s2 - g * 0.034 * s1) }
         let br_ = sin(breath), tr = p[.trem] * sin(time * 74) * 0.003, shF = time * tau * 4.6 * clamp(1 / b.scale, 0.9, 1.5)
         func lagSh(_ k: Double) -> Double { p[.shake] * sin(shF - k) }
         let st = p[.strain] * (0.5 + 0.5 * sin(time * 3.1))
@@ -29,14 +29,24 @@ extension Dog {
         func rv(_ v: (Double, Double), _ a: Double) -> (Double, Double) { (v.0 * cos(a) - v.1 * sin(a), v.0 * sin(a) + v.1 * cos(a)) }
         let V = b.V, v1 = rv(V[1], arch * 0.5), v2 = rv(V[2], arch), sx = (V[0].0 + v1.0 + v2.0) * H, sy = (V[0].1 + v1.1 + v2.1) * H, S = (sx * sx + sy * sy).squareRoot()
         // 발이 딛은 자리와 관절 한계에 맞춰 골반과 어깨 높이를 조정한다
-        let cy = cos(yaw), sy0 = sin(yaw), sway = (p[.shZ] - go * w * 0.013 * c1(2)) * H, fwd = p[.shX] * H, J0 = cfg.joints
-        let o = V3(pos.x + cy * fwd + sy0 * sway, 0, pos.z - sy0 * fwd + cy * sway), dH = (p[.dH] + b.dHa) * deg
-        let sF = limbSpan(b.sc, b.hu, b.fa, dl: p[.dF] * deg, b.mc, ce: p[.cF] * deg, J0["shoulder"]!, J0["elbow"]!), sH = limbSpan(b.fe, b.ti, b.mt, dl: dH, 0, ce: 0, J0["stifle"]!, J0["tarsus"]!)
+        let cy = cos(yaw), sy0 = sin(yaw), sway = (p[.shZ] - go * w * 0.013 * (br.step?.sway ?? 1) * c1(2)) * H, fwd = p[.shX] * H, J0 = cfg.joints
+        let o = V3(pos.x + cy * fwd + sy0 * sway, 0, pos.z - sy0 * fwd + cy * sway)
+        // 어깨뼈와 넓적다리는 덜 돌고 아래 마디가 더 돈다: 다리가 앞뒤로 간 만큼 마디 사이 각도를 바꾼다
+        let W9 = cfg.limb, st9 = go * clamp(strideT * 1.1 - 0.7, 0, 1)
+        let reach = feet.map { f -> Double in let h = home(f.i), x = ((f.T.x - h.x) * cy - (f.T.z - h.z) * sy0) / H; return clamp(atan2(x, f.fore ? b.pivY : b.hipY), -0.3, 0.3) }
+        func dlOf(_ f: Foot) -> Double {
+            let bend = f.mode == .plant ? 0 : f.bend
+            return f.fore ? (p[.dF] + bend * W9.bendF) * deg + W9.swingF * reach[f.i] * st9 : (p[.dH] + b.dHa + bend * W9.bendH) * deg + W9.swingH * reach[f.i] * st9
+        }
+        func spanOf(_ f: Foot, _ ce: Double) -> (Double, Double) {
+            f.fore ? limbSpan(b.sc, b.hu, b.fa, dl: dlOf(f), b.mc, ce: ce * deg, J0["shoulder"]!, J0["elbow"]!) : limbSpan(b.fe, b.ti, b.mt, dl: dlOf(f), 0, ce: 0, J0["stifle"]!, J0["tarsus"]!)
+        }
+        let spans = feet.map { spanOf($0, p[.cF]) }
         let hipWant = hip, pivWant = piv
         for _ in 0..<3 {
             let hx = S * cos(asin(clamp((piv - hip) / S, -0.985, 0.985))) / 2; var h0 = -9.0, h1 = 9.0, p0 = -9.0, p1 = 9.0
             for f in feet where f.mode != .air {
-                let x = f.fore ? hx : -hx, z = f.side * (f.fore ? b.zF * 0.72 : b.zH) * H, paw = (f.fore ? b.pawF : b.pawH) * H, pl = paw * cos(f.th * deg), q = f.fore ? sF : sH
+                let x = f.fore ? hx : -hx, z = f.side * (f.fore ? b.zF * 0.72 : b.zH) * H, paw = (f.fore ? b.pawF : b.pawH) * H, pl = paw * cos(f.th * deg), q = spans[f.i]
                 let jx = o.x + cy * x + sy0 * z, jz = o.z - sy0 * x + cy * z, ex = f.T.x - cy * pl - jx, ez = f.T.z + sy0 * pl - jz, d2 = ex * ex + ez * ez
                 let y = b.pad * H + paw * sin(f.th * deg) + f.T.y, swing = f.mode == .swing
                 let ease = swing ? 0.25 * H * smooth(0, 0.3, f.s) * (1 - smooth(0.45, 1, f.s)) : 0
@@ -46,10 +56,10 @@ extension Dog {
             let k = 0.03 * H
             hip = softMax(softMin(hip, max(h1, hipWant - 0.16 * H), k), h0, k); piv = softMax(softMin(piv, max(p1, pivWant - 0.16 * H), k), p0, k)
         }
-        let tilt = asin(clamp((piv - hip) / S, -0.985, 0.985)), pp = tilt - atan2(sy, sx), tp = pp + arch, hx = S * cos(tilt), rk = br.roll
+        let tilt = asin(clamp((piv - hip) / S, -0.985, 0.985)), pp = tilt - atan2(sy, sx), tp = pp + arch, hx = S * cos(tilt), rk = br.roll * (br.step?.roll ?? 1), zy = br.step?.yaw ?? 1
         let rollP = (go * (w * 3.6 + t * 2.2) * rk * c1(2) + p[.roll] + 11 * lagSh(1.6)) * deg, rollT = (go * (w * 2 + t * 1.5) * c1(0) + p[.roll] * 0.45 + 13 * lagSh(0.8)) * deg
         let wig = p[.wig] * sin(wagPh), lean = clamp(turn * 0.1, -0.25, 0.25)
-        let yP = yaw + (-go * (w * 5 + t * 3) * cos(ph(2)) + wig) * deg - lean, yT = yaw + (-go * (w * 2.6 + t * 1.6) * cos(ph(0)) - wig * 0.35) * deg + lean
+        let yP = yaw + (-go * zy * (w * 5 + t * 3) * cos(ph(2)) + wig) * deg - lean, yT = yaw + (-go * zy * (w * 2.6 + t * 1.6) * cos(ph(0)) - wig * 0.35) * deg + lean
         let Bp = Basis(yaw: yP, pitch: pp, roll: rollP), Bl = Basis(yaw: (yP + yT) / 2, pitch: pp + arch * 0.5, roll: (rollP + rollT) / 2), Bt = Basis(yaw: yT, pitch: tp, roll: rollT)
         let hc = V3(o.x - cy * hx / 2, hip, o.z + sy0 * hx / 2)
         let l1 = Bp.world(hc, V3(V[0].0 * H, V[0].1 * H, 0)), t1 = Bl.world(l1, V3(V[1].0 * H, V[1].1 * H, 0)), pvt = Bt.world(t1, V3(V[2].0 * H, V[2].1 * H, 0))
@@ -65,17 +75,16 @@ extension Dog {
                 let k = smooth(0, 1, p[.lift]), A = Bp.world(j, V3(0.05 * H, -0.10 * H, 0.46 * H * (0.8 + 0.2 * b.hipY / 0.78)))
                 T = V3(lerp(from.x, A.x, k), lerp(0, A.y, k), lerp(from.z, A.z, k)); th = 35 * k
             }
-            let fy = yaw - f.side * (f.fore ? 3 : 5 + p[.tH] * 0.3) * deg, hd = V3(cos(fy), 0, -sin(fy)), c = cos(th * deg), s = sin(th * deg)
+            let fy = yaw - f.side * ((f.fore ? 3 : 5) * (br.step?.toe ?? 1) + (f.fore ? 0 : p[.tH] * 0.3)) * deg, hd = V3(cos(fy), 0, -sin(fy)), c = cos(th * deg), s = sin(th * deg)
             var pad = V3(T.x - hd.x * pl * c, T.y + b.pad * H + pl * s, T.z - hd.z * pl * c)
-            let dF = (p[.dF] + f.bend * 0.4) * deg, dHs = p[.dH] + b.dHa + f.bend * 0.42
             if f.mode != .plant {                                      // 공중에 있는 발은 관절이 허용하는 거리 안에 둔다
-                let q = f.fore ? limbSpan(b.sc, b.hu, b.fa, dl: dF, b.mc, ce: f.ce * deg, J0["shoulder"]!, J0["elbow"]!) : limbSpan(b.fe, b.ti, b.mt, dl: dHs * deg, 0, ce: 0, J0["stifle"]!, J0["tarsus"]!)
+                let q = spanOf(f, f.ce)
                 let v = pad.minus(j), d = v.length, n = clamp(d, q.0 * H, q.1 * H)
                 if abs(n - d) > 1e-6 { let k = n / d - 1; T = T.plus(v, k); pad = pad.plus(v, k) }
             }
             var L: LegPose
-            if f.fore { L = solveLimb(joint: j, B, target: pad, b.sc * H, b.hu * H, b.fa * H, dl: dF, b.mc * H, ce: f.ce * deg, twist: p[.tF] * deg, side: f.side) }
-            else { let heel = f.th > 0 && f.mode == .plant ? -f.th * 0.12 : 0; L = solveLimb(joint: j, B, target: pad, b.fe * H, b.ti * H, b.mt * H, dl: (dHs + heel) * deg, 0, ce: 0, twist: p[.tH] * deg, side: f.side) }
+            if f.fore { L = solveLimb(joint: j, B, target: pad, b.sc * H, b.hu * H, b.fa * H, dl: dlOf(f), b.mc * H, ce: f.ce * deg, twist: p[.tF] * deg, side: f.side) }
+            else { let heel = f.th > 0 && f.mode == .plant ? -f.th * 0.12 : 0; L = solveLimb(joint: j, B, target: pad, b.fe * H, b.ti * H, b.mt * H, dl: dlOf(f) + heel * deg, 0, ce: 0, twist: p[.tH] * deg, side: f.side) }
             L.toe = T; L.pad = pad
             let names: [String] = f.fore ? ["scap", "hum", "rad", "mc"] : ["fem", "tib", "mt"], sd = String(f.name.prefix(1))
             for (i, n) in names.enumerated() { let a = L.dirs[i]; put(n + sd, L.pts[i], Basis(x: a.cross(L.N), y: a, z: L.N)) }
@@ -85,15 +94,15 @@ extension Dog {
 
         // 목·머리: 몸통이 흔들려도 시선은 안정
         let snf = p[.snf], c7 = Bt.world(t1, V3((V[2].0 + b.c7.0) * H, (V[2].1 + b.c7.1) * H, 0)), idle = 1 - go
-        let look1 = noise(1, 0.55) * 13 * (mood == .alert || mood == .tense ? 0.25 : 1) * (1 - snf), look = (look1 + noise(3, 1.9) * 9 * snf) * lerp(1, 0.5, go)
+        let look1 = noise(1, 0.55) * 13 * (mood == .alert || mood == .tense ? 0.25 : 1) * (1 - snf), look = (look1 + noise(3, 1.9) * 9 * snf) * lerp(1, 0.3, go)
         let hy = yaw + (p[.headY] + look * (1 - p[.strain])) * deg + turn * 0.28, bodyP = clamp(tp * 0.25, -0.25, 0.3), hr = (p[.headR] + noise(2, 0.4) * 3 * idle + 26 * lagSh(0)) * deg
-        let nod = go * (w * 2.6 * cos(2 * ph(0) - 1.1) + g * 6 * cos(ph(0) - 1.6) - t * 0.5), hs = b.head * H, sniff = br.sniff ?? [-64, 0], nl = b.neck * H * (1 + sniff[1] * snf)
-        let hp = lerp((p[.headP] - 6 + nod * 0.5) * deg + bodyP * 0.3, sniff[0] * deg, snf); var na = (br.neckA + p[.neck] - 10 * go * t - 22 * go * g + nod) * deg + bodyP
+        let nod = go * (w * 1.1 * cos(2 * ph(0) - 1.1) + g * 6 * cos(ph(0) - 1.6) - t * 0.5), hs = b.head * H, sniff = br.sniff ?? [-64, 0, -7, -0.96], nl = b.neck * H * (1 + sniff[1] * snf)
+        let hp = lerp((p[.headP] - 6 + nod * 0.5) * deg + bodyP * 0.3, sniff[0] * deg, snf); var na = (br.neckA + p[.neck] - 10 * go * t - 22 * go * g + nod) * deg + bodyP - (1 - go * g) * 0.7 * bob(0, 1) * H / nl   // 목은 몸통의 오르내림을 덜어 머리와 시선을 붙잡는다
         if snf > 0.001 {
             let nx = (b.snout + b.head * 0.5) * H, drop = (0.012 + 0.008 * noise(5, 3)) * H + 0.035 * H - c7.y - nx * sin(hp)
-            na = lerp(na, asin(clamp(drop / nl, -0.96, 0.9)), snf)
+            na = lerp(na, asin(clamp(drop / nl, sniff[3], 0.9)), snf)
         }
-        let cv = lerp(9, -7, snf) * deg, B1 = Basis(yaw: lerp(yT, hy, 0.35), pitch: na - cv, roll: rollT * 0.6 + hr * 0.3), n2 = B1.world(c7, V3(nl * 0.5, 0, 0))
+        let cv = lerp(9, sniff[2], snf) * deg, B1 = Basis(yaw: lerp(yT, hy, 0.35), pitch: na - cv, roll: rollT * 0.6 + hr * 0.3), n2 = B1.world(c7, V3(nl * 0.5, 0, 0))
         let B2 = Basis(yaw: lerp(yT, hy, 0.7), pitch: na + cv, roll: hr * 0.6), hd = B2.world(n2, V3(nl * 0.5, 0, 0)), Bh = Basis(yaw: hy, pitch: hp, roll: hr)
         put("neck1", c7, B1); put("neck2", n2, B2); put("head", hd, Bh)
         put("jaw", Bh.world(hd, V3(hs * 0.12, -hs * 0.2, 0)), Basis(yaw: hy, pitch: hp - p[.mouth] * (17 + 3 * br_) * deg, roll: hr))
