@@ -46,6 +46,10 @@ jobs:
         run: |
           mkdir -p shots && xcrun xcresulttool export attachments --path result.xcresult --output-path shots || true
           ls shots | head -40
+      - name: 갈무리를 로그에도 남기기
+        # 그림 보관소에 닿지 못하는 곳에서도 ios/scripts/shots-from-log.py로 꺼내 볼 수 있다. 예시 자료만 담긴 화면이다.
+        if: always()
+        run: python3 ios/scripts/shots-to-log.py shots
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'screenshots-${{ matrix.os }}', path: shots, retention-days: 7, if-no-files-found: ignore }
