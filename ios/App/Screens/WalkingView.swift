@@ -1,5 +1,7 @@
 import CoreLocation
 import DogEarthCore
+import DogMotion
+import DogMotionUI
 import MapKit
 import PhotosUI
 import SwiftData
@@ -11,6 +13,9 @@ extension Coordinate { var cl: CLLocationCoordinate2D { .init(latitude: lat, lon
 struct WalkingView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
+    @Query private var walks: [Walk]
+    @Query private var notes: [CareNote]
+    @State private var look: DogLook?
     @State private var camera = MapCameraPosition.userLocation(fallback: .automatic)
     @State private var isConfirmingEnd = false
     @State private var showShare = false
@@ -21,15 +26,35 @@ struct WalkingView: View {
             Map(position: $camera) {
                 RouteOnMap(route: s.route)
                 MarksOnMap(marks: s.marks)
-                UserAnnotation()
+                if let here = s.latest, let look {
+                    Annotation(look.name, coordinate: here.coordinate.cl, anchor: .center) {
+                        TimelineView(.periodic(from: .now, by: 3)) { t in
+                            DogFigure(look: look, move: isMoving(s, at: t.date) ? .walk : .stand, camera: .map, heading: heading(s))
+                        }
+                        .frame(width: 96, height: 96)
+                        .allowsHitTesting(false)
+                    }
+                    .annotationTitles(.hidden)
+                } else {
+                    UserAnnotation()
+                }
             }
             .mapStyle(.standard(elevation: .flat, pointsOfInterest: .including([.park, .animalService]), showsTraffic: false))
             .mapControls { MapUserLocationButton() }
             .safeAreaInset(edge: .top) { banner }
             .safeAreaInset(edge: .bottom) { panel(s) }
             .sheet(isPresented: $showShare) { ShareLocationView() }
+            .onAppear { look = app.walkingDogs.first?.look(walks: walks, notes: notes) }
             .sensoryFeedback(.success, trigger: s.marks.count)
         }
+    }
+
+    /// 최근 몇 초 안에 새 위치가 왔으면 걷는 것으로 본다. 서 있을 때는 위치가 오지 않는다.
+    private func isMoving(_ s: WalkState, at now: Date) -> Bool { !s.isPaused && (s.latest.map { now.timeIntervalSince($0.at) < 12 } ?? false) }
+
+    private func heading(_ s: WalkState) -> Double? {
+        guard let seg = s.segments.last, seg.count > 1 else { return nil }
+        return seg[max(0, seg.count - 3)].coordinate.bearing(to: seg[seg.count - 1].coordinate)
     }
 
     @ViewBuilder private var banner: some View {

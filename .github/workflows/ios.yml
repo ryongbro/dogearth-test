@@ -5,9 +5,6 @@ on:
     paths: ['ios/**', '.github/workflows/ios.yml']
 permissions:
   contents: read
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   app:
     # 공개 저장소에서는 표준 macOS 실행기가 무료다. 저장소를 비공개로 바꾸면 요금이 붙는다.

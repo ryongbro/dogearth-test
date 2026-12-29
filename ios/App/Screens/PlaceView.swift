@@ -1,17 +1,18 @@
 import DogEarthCore
+import DogMotion
 import SwiftData
 import SwiftUI
 
 /// 첫 화면. 강아지가 맞아 주고, 산책 시작은 언제나 한 번에 누를 수 있다.
 struct PlaceView: View {
     @Environment(AppModel.self) private var app
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \Dog.createdAt) private var dogs: [Dog]
     @Query private var walks: [Walk]
     @Query private var notes: [CareNote]
     @State private var showSettings = false
     @State private var showFood = false
-    @State private var hasArrived = false
+    /// 반기는 동작이 끝나면 앉거나 엎드려 산책을 기다린다.
+    @State private var hasSettled = false
 
     init() {
         // 되짚기 날수를 세려면 모든 산책이 필요하지만, 큰 경로 데이터는 읽을 때만 불러온다.
@@ -26,9 +27,7 @@ struct PlaceView: View {
             ZStack(alignment: .topLeading) {
                 PlaceScene(date: t.date, weather: app.weather.now, trails: walks.prefix(8).map(\.glyph)) {
                     if let dog {
-                        DogFigure(look: dog.look(walks: walks, notes: notes, now: t.date))
-                            .offset(y: hasArrived ? 0 : 60)
-                            .opacity(hasArrived ? 1 : 0)
+                        DogFigure(look: dog.look(walks: walks, notes: notes, now: t.date), move: move(dog, now: t.date), mood: hasSettled ? .calm : .greet)
                     }
                 }
                 VStack(alignment: .leading, spacing: 0) {
@@ -42,8 +41,9 @@ struct PlaceView: View {
             }
             .environment(\.colorScheme, sky.isDark ? .dark : .light)
         }
-        .onAppear {
-            withAnimation(reduceMotion ? nil : .spring(duration: 1.1, bounce: 0.25).delay(0.15)) { hasArrived = true }
+        .task {
+            try? await Task.sleep(for: .seconds(3))
+            hasSettled = true
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showFood) { FoodView() }
@@ -93,6 +93,14 @@ struct PlaceView: View {
             }
             .accessibilityLabel("다른 선택")
         }
+    }
+
+    /// 밤이나 쉬는 날, 산책을 다녀온 뒤에는 엎드려 쉬고, 그 밖에는 앉아서 기다린다.
+    private func move(_ dog: Dog, now: Date) -> DogMove {
+        guard hasSettled else { return .stand }
+        let hour = Calendar.current.component(.hour, from: now)
+        let walkedToday = walks.first.map { Calendar.current.isDate($0.startedAt, inSameDayAs: now) } ?? false
+        return dog.restingSince != nil || walkedToday || hour >= 22 || hour < 6 ? .down : .sit
     }
 
     private func choose(_ d: Dog, _ on: Bool) {

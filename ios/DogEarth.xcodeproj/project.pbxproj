@@ -11,18 +11,23 @@
 		6ED7EFE0FFDEE78D655E5AD6 = {isa = PBXFileReference; lastKnownFileType = folder; path = Config; sourceTree = "<group>"; };
 		FBDC4F23F93125BBEEAE800C = {isa = PBXGroup; children = (3DDAA0ED1BE774305A7AECF6, F1E1B5E07487E6B345528BEF, 21DC57384AADCEE0A429B079,); name = Products; sourceTree = "<group>"; };
 		B28B7AF69320201D1CF206EB = {isa = PBXGroup; children = (2627BF499EE28C329A0D3E16, 1DD6474FCB42DDA6FEFB4E57, F8591A3DE2733E7B2566D12F, E8DFB640E5AE670444B2A2EA, 6ED7EFE0FFDEE78D655E5AD6, FBDC4F23F93125BBEEAE800C,); sourceTree = "<group>"; };
+		78E1BD4890062E16A77A46A5 = {isa = XCLocalSwiftPackageReference; relativePath = DogMotion; };
+		FA427C2FD5E717F115CE642E = {isa = XCSwiftPackageProductDependency; productName = DogMotionUI; };
+		90AE7108130432B1F0DCA26E = {isa = PBXBuildFile; productRef = FA427C2FD5E717F115CE642E; };
+		EEB4887BB6D037306DE03CE4 = {isa = XCSwiftPackageProductDependency; productName = DogMotion; };
+		1274734A353B54D2AB700E18 = {isa = PBXBuildFile; productRef = EEB4887BB6D037306DE03CE4; };
 		90ABC36401D9FE9C5A646D72 = {isa = XCLocalSwiftPackageReference; relativePath = DogEarthCore; };
 		3DDAA0ED1BE774305A7AECF6 = {isa = PBXFileReference; explicitFileType = "wrapper.application"; includeInIndex = 0; path = DogEarth.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3BDC169EA0C4F82A74F59FA3 = {isa = XCSwiftPackageProductDependency; productName = DogEarthCore; };
 		992DE6068C655FF3BAA1B262 = {isa = PBXBuildFile; productRef = 3BDC169EA0C4F82A74F59FA3; };
 		ECD23CE9448B62ADBC433481 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		F14A487DB8EFDEDD7D858B4F = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (992DE6068C655FF3BAA1B262,); runOnlyForDeploymentPostprocessing = 0; };
+		F14A487DB8EFDEDD7D858B4F = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (992DE6068C655FF3BAA1B262, 90AE7108130432B1F0DCA26E, 1274734A353B54D2AB700E18,); runOnlyForDeploymentPostprocessing = 0; };
 		1F5F304125F50D2019CB87D5 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		B00E90661520F50CD0972958 = {isa = PBXBuildFile; fileRef = F1E1B5E07487E6B345528BEF; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		02B95D069622F9F2DDECC653 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (B00E90661520F50CD0972958,); name = "Embed Foundation Extensions"; runOnlyForDeploymentPostprocessing = 0; };
 		C4ABCD3518A104CDCCE1ECAE = {isa = PBXContainerItemProxy; containerPortal = 633579642D79D259F3001E4F; proxyType = 1; remoteGlobalIDString = 4D58383AFD482F2D1EFD90C1; remoteInfo = DogEarthWidgets; };
 		FD149E19218625ECCE5269E4 = {isa = PBXTargetDependency; target = 4D58383AFD482F2D1EFD90C1; targetProxy = C4ABCD3518A104CDCCE1ECAE; };
-		3E01B4FB2EEC5670F155E310 = {isa = PBXNativeTarget; buildConfigurationList = D3981862FB70FF98AA43D304; buildPhases = (ECD23CE9448B62ADBC433481, F14A487DB8EFDEDD7D858B4F, 1F5F304125F50D2019CB87D5, 02B95D069622F9F2DDECC653,); buildRules = (); dependencies = (FD149E19218625ECCE5269E4,); fileSystemSynchronizedGroups = (2627BF499EE28C329A0D3E16, 1DD6474FCB42DDA6FEFB4E57,); name = DogEarth; packageProductDependencies = (3BDC169EA0C4F82A74F59FA3,); productName = DogEarth; productReference = 3DDAA0ED1BE774305A7AECF6; productType = "com.apple.product-type.application"; };
+		3E01B4FB2EEC5670F155E310 = {isa = PBXNativeTarget; buildConfigurationList = D3981862FB70FF98AA43D304; buildPhases = (ECD23CE9448B62ADBC433481, F14A487DB8EFDEDD7D858B4F, 1F5F304125F50D2019CB87D5, 02B95D069622F9F2DDECC653,); buildRules = (); dependencies = (FD149E19218625ECCE5269E4,); fileSystemSynchronizedGroups = (2627BF499EE28C329A0D3E16, 1DD6474FCB42DDA6FEFB4E57,); name = DogEarth; packageProductDependencies = (3BDC169EA0C4F82A74F59FA3, FA427C2FD5E717F115CE642E, EEB4887BB6D037306DE03CE4,); productName = DogEarth; productReference = 3DDAA0ED1BE774305A7AECF6; productType = "com.apple.product-type.application"; };
 		F1E1B5E07487E6B345528BEF = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DogEarthWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D3C4077C61C6F2430C16E075 = {isa = XCSwiftPackageProductDependency; productName = DogEarthCore; };
 		D9F537448A863E58880BF910 = {isa = PBXBuildFile; productRef = D3C4077C61C6F2430C16E075; };
@@ -49,7 +54,7 @@
 		1042363B4E010B1787FED144 = {isa = XCBuildConfiguration; buildSettings = {GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = kr.dogearth.app.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; TEST_TARGET_NAME = DogEarth;}; name = Debug; };
 		FB89AF6763295FB00A687F20 = {isa = XCBuildConfiguration; buildSettings = {GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = kr.dogearth.app.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; TEST_TARGET_NAME = DogEarth;}; name = Release; };
 		BB1F5A617119B0C5139BBD4F = {isa = XCConfigurationList; buildConfigurations = (1042363B4E010B1787FED144, FB89AF6763295FB00A687F20,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-		633579642D79D259F3001E4F = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700; }; buildConfigurationList = 669F9BD1A75641B923A5A5C7; developmentRegion = ko; hasScannedForEncodings = 0; knownRegions = (ko, Base, ); mainGroup = B28B7AF69320201D1CF206EB; minimizedProjectReferenceProxies = 1; packageReferences = (90ABC36401D9FE9C5A646D72,); preferredProjectObjectVersion = 77; productRefGroup = FBDC4F23F93125BBEEAE800C; projectDirPath = ""; projectRoot = ""; targets = (3E01B4FB2EEC5670F155E310, 4D58383AFD482F2D1EFD90C1, D43B1F9FDB28AC26E2920311,); };
+		633579642D79D259F3001E4F = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700; }; buildConfigurationList = 669F9BD1A75641B923A5A5C7; developmentRegion = ko; hasScannedForEncodings = 0; knownRegions = (ko, Base, ); mainGroup = B28B7AF69320201D1CF206EB; minimizedProjectReferenceProxies = 1; packageReferences = (90ABC36401D9FE9C5A646D72, 78E1BD4890062E16A77A46A5,); preferredProjectObjectVersion = 77; productRefGroup = FBDC4F23F93125BBEEAE800C; projectDirPath = ""; projectRoot = ""; targets = (3E01B4FB2EEC5670F155E310, 4D58383AFD482F2D1EFD90C1, D43B1F9FDB28AC26E2920311,); };
 	};
 	rootObject = 633579642D79D259F3001E4F;
 }

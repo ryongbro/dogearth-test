@@ -16,10 +16,9 @@ struct DogScreen: View {
             if let dog = dogs.first(where: { $0.id == chosen }) ?? dogs.first {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
-                        DogFigure(look: dog.look(walks: walks, notes: notes))
+                        DogFigure(look: dog.look(walks: walks, notes: notes), mood: .happy, turnable: true)
                             .frame(height: 260)
                             .frame(maxWidth: .infinity)
-                            .padding(.top, 24)
                             .background(Color(hex: "#A9C4C9"), in: .rect(cornerRadius: 28))
                         VStack(alignment: .leading, spacing: 4) {
                             Text(dog.name).font(.largeTitle.weight(.semibold))
@@ -125,9 +124,7 @@ private struct GrowthSection: View {
                         Color.clear.overlay { Image(uiImage: i).resizable().scaledToFill() }.clipped()
                     } else {
                         Theme.surface
-                        DogFigure(look: DogLook(name: dog.name, breed: dog.breed, months: m, coatIndex: dog.coatIndex, isMale: dog.isMale, tailRest: dog.tailRest))
-                            .padding(.top, 20)
-                            .padding(.horizontal, 10)
+                        DogStill(look: DogLook(name: dog.name, breed: dog.breed, months: m, coatIndex: dog.coatIndex, isMale: dog.isMale, tailRest: dog.tailRest))
                             .opacity(isOpen ? 0.9 : 0.15)
                     }
                 }
