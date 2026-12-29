@@ -1,0 +1,7 @@
+build/
+shots/
+*.xcresult
+xcuserdata/
+.build/
+DerivedData/
+.DS_Store
