@@ -482,6 +482,14 @@ describe("정리와 탈퇴", () => {
     assert.deepEqual(jobs, [{ schedule: "* * * * *" }]);
   });
 
+  test("정리 작업의 실행 기록은 7일만 남긴다", async () => {
+    await sql(`insert into cron.job_run_details (jobid, runid, command, status, start_time, end_time)
+      values (0, -1, '시험', 'succeeded', now() - interval '8 days', now() - interval '8 days'),
+             (0, -2, '시험', 'succeeded', now(), now()) on conflict do nothing`);
+    await sql("select app.sweep()");
+    assert.deepEqual(await sql("select runid::int from cron.job_run_details where command = '시험'"), [{ runid: -2 }]);
+  });
+
   test("내 정보를 한 번에 내보내고 남의 좌표는 넣지 않는다", async () => {
     const [a, b] = await friends();
     const d = dog();

@@ -1,3 +1,5 @@
+create extension if not exists pg_cron;
+
 -- 안에서만 쓰는 함수 ---------------------------------------------------------
 
 create function app.fail(status text, message text, hint text) returns void
@@ -166,6 +168,8 @@ language sql set search_path = '' as $$
   where ended_at is null and least(expires_at, last_signal_at + interval '10 minutes') <= now();
   delete from app.invites where expires_at <= now();
   delete from app.shares where ended_at < now() - interval '6 months';
+  -- 1분마다 한 줄씩 쌓이는 실행 기록
+  delete from cron.job_run_details where end_time < now() - interval '7 days';
 $$;
 
 -- 가입과 내 정보 --------------------------------------------------------------
@@ -531,5 +535,4 @@ begin
   end loop;
 end $$;
 
-create extension if not exists pg_cron;
 select cron.schedule('dogearth-sweep', '* * * * *', 'select app.sweep()');
