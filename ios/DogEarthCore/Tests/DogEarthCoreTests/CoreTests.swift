@@ -186,13 +186,12 @@ func near(_ a: Double, _ b: Double, _ tol: Double) -> Bool { abs(a - b) <= tol }
     }
 
     @Test func suitabilityDependsOnDog() {
-        #expect(Suitability(weather(18), size: .medium, months: 40, isFlatFaced: false).level == .good)
-        #expect(Suitability(weather(29.5), size: .medium, months: 40, isFlatFaced: false).level == .care)
-        #expect(Suitability(weather(29.5), size: .small, months: 40, isFlatFaced: true).level == .avoid)
-        #expect(Suitability(weather(1), size: .large, months: 40, isFlatFaced: false).level == .good)
-        #expect(Suitability(weather(1), size: .small, months: 40, isFlatFaced: false).level == .care)
-        let hot = Suitability(weather(33, uv: 8, rain: true), size: .large, months: 40, isFlatFaced: false)
-        #expect(hot.level == .avoid && hot.reasons.count == 3 && hot.reasons.last!.contains("비가"))
+        func level(_ t: Double, _ breed: String, months: Double = 40) -> Suitability.Level { Suitability(weather(t), breed: .find(breed), months: months).level }
+        #expect(level(18, "beagle") == .good && level(27.5, "beagle") == .care && level(29, "beagle") == .avoid)
+        #expect(level(27.5, "frenchie") == .avoid && level(27.5, "beagle", months: 3) == .avoid)
+        #expect(level(3, "maltese") == .care && level(3, "lab") == .good && level(-3, "lab") == .care && level(-3, "husky") == .good)
+        let hot = Suitability(weather(33, uv: 8, rain: true), breed: .find("lab"), months: 40)
+        #expect(hot.reasons == [.heat, .hotGround, .rain])
     }
 
     @Test func monthGridHasEveryDay() {

@@ -2,7 +2,7 @@ import Foundation
 
 /// 이름 뒤에 붙는 조사를 받침에 맞게 고른다.
 public enum Josa: Sendable {
-    case subject, topic, object, with, call
+    case subject, topic, object, with, call, be
 
     var pair: (closed: String, open: String) {
         switch self {
@@ -11,6 +11,7 @@ public enum Josa: Sendable {
         case .object: ("을", "를")
         case .with: ("과", "와")
         case .call: ("아", "야")
+        case .be: ("이에요", "예요")
         }
     }
 }

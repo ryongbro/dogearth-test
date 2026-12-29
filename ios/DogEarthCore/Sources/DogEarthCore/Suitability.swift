@@ -10,62 +10,57 @@ public struct WeatherSnapshot: Codable, Hashable, Sendable {
     /// 앞으로 한 시간의 비 확률 0...1
     public var rainChance: Double
     public var isRaining: Bool
+    public var isSnowing: Bool
     public var uvIndex: Int
     public var isDaylight: Bool
 
-    public init(temperature: Double, apparentTemperature: Double, humidity: Double, windSpeed: Double, rainChance: Double, isRaining: Bool, uvIndex: Int, isDaylight: Bool) {
+    public init(temperature: Double, apparentTemperature: Double, humidity: Double, windSpeed: Double, rainChance: Double, isRaining: Bool, isSnowing: Bool = false, uvIndex: Int, isDaylight: Bool) {
         self.temperature = temperature
         self.apparentTemperature = apparentTemperature
         self.humidity = humidity
         self.windSpeed = windSpeed
         self.rainChance = rainChance
         self.isRaining = isRaining
+        self.isSnowing = isSnowing
         self.uvIndex = uvIndex
         self.isDaylight = isDaylight
     }
 }
 
-/// 날씨를 강아지 기준으로 읽은 산책 적합도. 기준 온도는 참고용 근사치이며 진단이 아니다.
+/// 날씨를 강아지 기준으로 읽은 산책 적합도. 진단이 아니라 참고다.
+/// 기준은 수의사가 검토한 해외 안내에서 왔다. 29도 이상은 산책 대신 실내 놀이나 아침저녁,
+/// 4도 이하는 소형·중형견 주의, 0도 미만은 10~15분.
+/// https://www.goodrx.com/pet-health/dog/what-temperature-too-hot-for-dogs-to-walk
+/// 어린 개, 노견, 주둥이가 짧은 개에게 몇 도 일찍 알리는 폭은 직접 정한 값이라 출시 전에 수의사 검토가 필요하다.
 /// 미세먼지는 자료의 변경 금지 조건 때문에 여기에 섞지 않고 화면에 따로 보여 준다.
 public struct Suitability: Hashable, Sendable {
     public enum Level: Int, Comparable, Sendable {
         case good, care, avoid
         public static func < (a: Level, b: Level) -> Bool { a.rawValue < b.rawValue }
-        public var title: String {
-            switch self {
-            case .good: "걷기 좋아요"
-            case .care: "짧게 걸어요"
-            case .avoid: "지금은 쉬어요"
-            }
-        }
     }
+
+    public enum Reason: Hashable, Sendable { case heat, hotGround, cold, freezing, rain, snow, wind }
 
     public let level: Level
     /// 가장 중요한 이유가 앞에 온다.
-    public let reasons: [String]
+    public let reasons: [Reason]
 
-    public init(_ w: WeatherSnapshot, size: DogSize, months: Double, isFlatFaced: Bool) {
-        // 새끼, 노령견, 주둥이가 짧은 견종은 더위와 추위에 더 일찍 조심한다.
-        let isFragile = months < 6 || months >= Double(size.seniorMonths)
-        let heatShift = (isFlatFaced ? 3.0 : 0) + (isFragile ? 2.0 : 0)
-        let coldShift = (size == .small ? 5.0 : 0) + (isFragile ? 3.0 : 0)
-        let heat = max(w.temperature, w.apparentTemperature) + heatShift
-        let cold = min(w.temperature, w.apparentTemperature) - coldShift
+    public init(_ w: WeatherSnapshot, breed: Breed, months: Double) {
+        let isFragile = months < 6 || months >= Double(breed.size.seniorMonths)
+        let heat = max(w.temperature, w.apparentTemperature) + (breed.isFlatFaced ? 2 : 0) + (isFragile ? 2 : 0)
+        let cold = min(w.temperature, w.apparentTemperature) - (isFragile ? 2 : 0) + (breed.isColdHardy ? 10 : 0)
 
-        var found: [(Level, String)] = []
-        if heat >= 32 { found.append((.avoid, "너무 더워요. 해가 진 뒤가 좋아요")) }
-        else if heat >= 27 { found.append((.care, "더워요. 그늘로 걷고 물을 챙겨요")) }
-        if w.isDaylight, w.temperature >= 25, w.uvIndex >= 5 {
-            found.append((w.temperature >= 30 ? .avoid : .care, "아스팔트가 뜨거울 수 있어요. 손등으로 먼저 확인해요"))
-        }
-        if cold <= -15 { found.append((.avoid, "너무 추워요. 집에서 놀아 주세요")) }
-        else if cold <= -3 { found.append((.care, "추워요. 옷을 입히고 짧게 다녀와요")) }
-        if w.isRaining { found.append((.care, "비가 와요. 다녀와서 발을 말려 주세요")) }
-        else if w.rainChance >= 0.5 { found.append((.care, "곧 비가 올 수 있어요")) }
-        if w.windSpeed >= 14 { found.append((.avoid, "바람이 아주 강해요")) }
-        else if w.windSpeed >= 9 { found.append((.care, "바람이 강해요")) }
+        var found: [(Level, Reason)] = []
+        if heat >= 29 { found.append((.avoid, .heat)) } else if heat >= 25 { found.append((.care, .heat)) }
+        if w.isDaylight, w.temperature >= 25, w.uvIndex >= 5 { found.append((.care, .hotGround)) }
+        if cold <= -12 { found.append((.avoid, .freezing)) }
+        else if cold < 0 { found.append((.care, .freezing)) }
+        else if cold <= 4, breed.size != .large { found.append((.care, .cold)) }
+        if w.isSnowing { found.append((.care, .snow)) }
+        else if w.isRaining || w.rainChance >= 0.6 { found.append((.care, .rain)) }
+        if w.windSpeed >= 14 { found.append((.avoid, .wind)) }
 
         level = found.map(\.0).max() ?? .good
-        reasons = found.sorted { $0.0 > $1.0 }.map(\.1)
+        reasons = found.filter { $0.0 == .avoid }.map(\.1) + found.filter { $0.0 != .avoid }.map(\.1)
     }
 }

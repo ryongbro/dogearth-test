@@ -1,0 +1,150 @@
+import DogEarthCore
+import Foundation
+import Observation
+import SwiftData
+import SwiftUI
+
+/// 화면들이 함께 쓰는 것을 묶고, 산책의 시작과 끝을 잇는다.
+@Observable final class AppModel {
+    enum Tab: Hashable { case place, records, dog, friends }
+
+    let preferences: Preferences
+    let recorder: WalkRecorder
+    let weather = WeatherStore()
+    let sharing: SharingStore
+    @ObservationIgnored let reminders = ReminderCenter()
+    @ObservationIgnored let container: ModelContainer
+
+    var tab = Tab.place
+    /// 방금 끝낸 산책. 엽서 화면을 띄운다.
+    var finished: Walk?
+    var unfinished: WalkState?
+    var notice: String?
+    @ObservationIgnored private(set) var lastVisit: Date?
+
+    private var context: ModelContext { container.mainContext }
+
+    init(container: ModelContainer, preferences: Preferences? = nil, sharing: SharingStore? = nil) {
+        let preferences = preferences ?? Preferences()
+        let sharing = sharing ?? SharingStore()
+        self.container = container
+        self.preferences = preferences
+        self.sharing = sharing
+        recorder = WalkRecorder()
+        lastVisit = UserDefaults.standard.object(forKey: "lastVisit") as? Date
+        sharing.homeZone = { preferences.homeZone }
+        sharing.onShareChange = { [recorder] in recorder.isSharing = $0 }
+        recorder.onPoint = { sharing.walkMoved($0) }
+        reminders.onAnswer = { [weak self] in self?.answer($0) }
+        if let u = recorder.unfinished() {
+            if u.isEnded { save(u) } else { unfinished = u }
+        }
+    }
+
+    // MARK: 산책
+
+    /// 이별한 강아지는 함께 걸을 강아지 목록에 나오지 않는다.
+    var walkingDogs: [Dog] {
+        let dogs = fetch(FetchDescriptor<Dog>(sortBy: [SortDescriptor(\.createdAt)])).filter { $0.farewellAt == nil }
+        let chosen = dogs.filter { preferences.selectedDogIDs.contains($0.id) }
+        return chosen.isEmpty ? Array(dogs.prefix(1)) : chosen
+    }
+
+    func startWalk() {
+        guard recorder.state == nil else { return }
+        if recorder.authorization == .notDetermined { recorder.requestPermission() }
+        do { try recorder.start(dogs: walkingDogs) } catch {
+            notice = "산책 기록 파일을 만들지 못했어요. 아이폰 저장 공간을 확인해 주세요."
+        }
+    }
+
+    func endWalk() {
+        guard let done = recorder.finish() else { return }
+        Task { await sharing.walkEnded() }
+        finished = save(done)
+    }
+
+    @discardableResult func save(_ s: WalkState) -> Walk? {
+        // 저장하고 기록 파일을 지우기 직전에 앱이 꺼졌으면 같은 산책이 두 번 들어올 수 있다.
+        let id = s.id
+        if let old = fetch(FetchDescriptor<Walk>(predicate: #Predicate { $0.id == id })).first {
+            recorder.discard()
+            return old
+        }
+        let count = (try? context.fetchCount(FetchDescriptor<Walk>())) ?? 0
+        let walk = Walk(s, number: count + 1, weather: weather.now)
+        context.insert(walk)
+        guard commit() else { return nil }
+        recorder.discard()
+        planReminders()
+        return walk
+    }
+
+    func settleUnfinished(keep: Bool) {
+        guard let u = unfinished else { return }
+        unfinished = nil
+        if keep { finished = save(recorder.closeUnfinished(u)) } else { recorder.discard() }
+    }
+
+    func continueUnfinished() {
+        guard let u = unfinished else { return }
+        unfinished = nil
+        recorder.resumeUnfinished(u)
+    }
+
+    // MARK: 하루 기록과 알림
+
+    func noteToday(_ kind: CareNote.Kind) {
+        let start = Calendar.current.startOfDay(for: .now)
+        let already = fetch(FetchDescriptor<CareNote>(predicate: #Predicate { $0.date >= start })).contains { $0.kind == kind }
+        if !already { context.insert(CareNote(kind: kind)) }
+        commit()
+        planReminders()
+    }
+
+    private func answer(_ a: ReminderCenter.Answer) {
+        switch a {
+        case .start:
+            tab = .place
+            startWalk()
+        case .walked: noteToday(.walkedWithoutApp)
+        case .rest: noteToday(.rest)
+        }
+    }
+
+    func planReminders() {
+        // 쉬는 중이거나 이별한 강아지의 이름으로는 알리지 않는다.
+        guard let dog = walkingDogs.first(where: { $0.restingSince == nil }) else {
+            reminders.schedule([])
+            return
+        }
+        var recent = FetchDescriptor<Walk>(sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
+        recent.fetchLimit = 14
+        let walks = fetch(recent)
+        let today = Calendar.current.startOfDay(for: .now)
+        let done = fetch(FetchDescriptor<CareNote>(predicate: #Predicate { $0.date >= today })).filter(\.kind.countsAsTogether).map(\.date)
+        reminders.schedule(ReminderPlan.make(settings: preferences.reminders, dogName: dog.name, walkStarts: walks.map(\.startedAt), lastWalkEndedAt: walks.first?.endedAt, doneDays: done, now: .now, calendar: .current))
+    }
+
+    /// 앱이 앞으로 나올 때마다.
+    func becameActive() async {
+        UserDefaults.standard.set(Date.now, forKey: "lastVisit")
+        planReminders()
+        if let l = await recorder.currentLocation() { await weather.refresh(at: l) }
+        await sharing.load()
+    }
+
+    // MARK: 저장소
+
+    func fetch<T: PersistentModel>(_ d: FetchDescriptor<T>) -> [T] { (try? context.fetch(d)) ?? [] }
+
+    @discardableResult func commit() -> Bool {
+        do {
+            try context.save()
+            return true
+        } catch {
+            notice = "저장하지 못했어요. 아이폰 저장 공간을 확인해 주세요."
+            return false
+        }
+    }
+}

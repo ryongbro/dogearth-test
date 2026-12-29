@@ -1,0 +1,377 @@
+import DogEarthCore
+import MapKit
+import SwiftData
+import SwiftUI
+
+/// 걸은 길이 날짜마다 그려진 달력.
+struct RecordsView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+    @Query(sort: \Walk.startedAt, order: .reverse) private var walks: [Walk]
+    @Query(sort: \CareNote.date, order: .reverse) private var notes: [CareNote]
+    @State private var month = Date.now
+    @State private var day = Calendar.current.startOfDay(for: .now)
+    @State private var isAddingWalk = false
+    @State private var isAddingNote = false
+    @State private var canUndoDelete = false
+
+    private let cal = Calendar.current
+
+    var body: some View {
+        let byDay = Dictionary(grouping: walks) { cal.startOfDay(for: $0.startedAt) }
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    monthHeader
+                    MonthView(grid: MonthGrid(containing: month, calendar: cal), walks: byDay, notes: Set(notes.map { cal.startOfDay(for: $0.date) }), selected: $day)
+                    Divider()
+                    dayList(byDay[day] ?? [])
+                }
+                .padding(20)
+            }
+            .background(Theme.ground)
+            .navigationTitle("기록")
+            .toolbar {
+                Menu {
+                    Button("빠뜨린 산책 적기", systemImage: "figure.walk") { isAddingWalk = true }
+                    Button("하루 기록 적기", systemImage: "square.and.pencil") { isAddingNote = true }
+                } label: { Label("추가", systemImage: "plus") }
+            }
+            .navigationDestination(for: Walk.self) { WalkDetailView(walk: $0, onDelete: delete) }
+            .sheet(isPresented: $isAddingWalk) { ManualWalkView(day: day) }
+            .sheet(isPresented: $isAddingNote) { NoteEditor(day: day) }
+            .safeAreaInset(edge: .bottom) { if canUndoDelete { undoBar } }
+        }
+    }
+
+    private var monthHeader: some View {
+        let mine = walks.filter { cal.isDate($0.startedAt, equalTo: month, toGranularity: .month) }
+        let days = Set(mine.map { cal.startOfDay(for: $0.startedAt) }).count
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(month.formatted(.dateTime.year().month(.wide))).font(.title2.weight(.semibold))
+                Spacer()
+                Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("이전 달")
+                Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }.accessibilityLabel("다음 달")
+                    .disabled(cal.isDate(month, equalTo: .now, toGranularity: .month))
+            }
+            Text(days == 0 ? "이 달의 길은 아직 비어 있어요." : "\(days)일 함께 걸었어요. 모두 \(Format.distanceText(mine.reduce(0) { $0 + $1.distance }))예요.")
+                .font(.subheadline).foregroundStyle(Theme.muted)
+        }
+    }
+
+    private func move(_ n: Int) {
+        guard let m = cal.date(byAdding: .month, value: n, to: month) else { return }
+        month = m
+        let first = MonthGrid(containing: m, calendar: cal).first
+        day = cal.isDate(m, equalTo: .now, toGranularity: .month) ? cal.startOfDay(for: .now) : first
+    }
+
+    private func dayList(_ walks: [Walk]) -> some View {
+        let todays = notes.filter { cal.isDate($0.date, inSameDayAs: day) }
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(day.formatted(.dateTime.month().day().weekday(.wide))).font(.headline)
+            if walks.isEmpty, todays.isEmpty { EmptyNote(title: "기록이 없는 날이에요", text: "오른쪽 위 더하기로 빠뜨린 산책이나 하루 기록을 적을 수 있어요.") }
+            ForEach(walks) { w in
+                NavigationLink(value: w) { WalkRow(walk: w) }.buttonStyle(.plain)
+            }
+            ForEach(todays) { n in
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(n.kind.title).font(.subheadline.weight(.semibold))
+                        if let v = n.value { Text("\(v.formatted(.number.precision(.fractionLength(0...2))))kg") }
+                        if !n.text.isEmpty { Text(n.text) }
+                    }
+                    Spacer()
+                    Menu { Button("지우기", role: .destructive) { deleteNote(n) } } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }.accessibilityLabel("\(n.kind.title) 더 보기")
+                }
+                .padding(.vertical, 8)
+            }
+        }
+    }
+
+    private func delete(_ w: Walk) {
+        context.undoManager = context.undoManager ?? UndoManager()
+        context.undoManager?.beginUndoGrouping()
+        context.delete(w)
+        context.undoManager?.endUndoGrouping()
+        canUndoDelete = true
+    }
+
+    private func deleteNote(_ n: CareNote) {
+        context.delete(n)
+        app.commit()
+    }
+
+    /// 지운 산책은 이 줄이 사라질 때까지 되돌릴 수 있다.
+    private var undoBar: some View {
+        HStack {
+            Text("산책을 지웠어요.")
+            Spacer()
+            Button("되돌리기") {
+                context.undoManager?.undo()
+                app.commit()
+                canUndoDelete = false
+            }
+            .fontWeight(.semibold)
+            .frame(minHeight: 44)
+        }
+        .padding(.horizontal, 20)
+        .background(Theme.surface, in: .capsule)
+        .padding()
+        .task {
+            try? await Task.sleep(for: .seconds(8))
+            app.commit()
+            canUndoDelete = false
+        }
+    }
+}
+
+private struct MonthView: View {
+    var grid: MonthGrid
+    var walks: [Date: [Walk]]
+    var notes: Set<Date>
+    @Binding var selected: Date
+    private let cal = Calendar.current
+
+    var body: some View {
+        Grid(horizontalSpacing: 2, verticalSpacing: 6) {
+            GridRow {
+                ForEach(0..<7, id: \.self) { i in
+                    Text(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1 + i) % 7]).font(.caption).foregroundStyle(Theme.muted).frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityHidden(true)
+            ForEach(grid.weeks, id: \.self) { week in
+                GridRow {
+                    ForEach(Array(week.enumerated()), id: \.offset) { _, d in
+                        if let d { cell(d) } else { Color.clear.frame(height: 62) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func cell(_ d: Date) -> some View {
+        let mine = walks[d] ?? []
+        let isSelected = cal.isDate(d, inSameDayAs: selected)
+        let isToday = cal.isDateInToday(d)
+        return Button { selected = d } label: {
+            VStack(spacing: 2) {
+                Text(cal.component(.day, from: d), format: .number.grouping(.never))
+                    .font(.caption.weight(isToday ? .bold : .regular))
+                    .underline(isToday)
+                    .foregroundStyle(d > .now ? Theme.muted.opacity(0.6) : Theme.ink)
+                Group {
+                    if let longest = mine.max(by: { $0.distance < $1.distance }) {
+                        RouteGlyph(segments: longest.glyph)
+                    } else if notes.contains(d) {
+                        Capsule().fill(Theme.muted).frame(width: 12, height: 2)
+                    } else {
+                        Color.clear
+                    }
+                }
+                .frame(height: 32)
+            }
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, minHeight: 62)
+            .background(isSelected ? Theme.surface : .clear, in: .rect(cornerRadius: 12))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(d.formatted(.dateTime.month().day()) + (mine.isEmpty ? "" : ", 산책 \(mine.count)번"))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private struct WalkRow: View {
+    var walk: Walk
+    var body: some View {
+        HStack(spacing: 16) {
+            RouteGlyph(segments: walk.glyph).frame(width: 48, height: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(walk.startedAt.formatted(date: .omitted, time: .shortened)).font(.body.weight(.semibold))
+                Text("\(Format.distanceText(walk.distance)), \(Format.duration(walk.elapsed))").font(.subheadline).foregroundStyle(Theme.muted)
+            }
+            Spacer()
+            if let p = walk.sortedPhotos.first, let i = UIImage(data: p.data) {
+                Image(uiImage: i).resizable().scaledToFill().frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 8)).accessibilityHidden(true)
+            }
+            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.muted).accessibilityHidden(true)
+        }
+        .padding(.vertical, 8)
+        .contentShape(.rect)
+    }
+}
+
+struct WalkDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var app
+    @Query private var dogs: [Dog]
+    @Bindable var walk: Walk
+    var onDelete: (Walk) -> Void
+    @State private var showPostcard = false
+    @State private var isEditing = false
+    @State private var loaded: (segments: [[TrackPoint]], marks: [WalkMark])?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                if let loaded, !loaded.segments.isEmpty {
+                    Map(interactionModes: [.pan, .zoom]) {
+                        RouteOnMap(route: loaded.segments.map { $0.map(\.coordinate) })
+                        MarksOnMap(marks: loaded.marks)
+                    }
+                    .frame(height: 320)
+                    .clipShape(.rect(cornerRadius: 20))
+                    .accessibilityLabel("걸은 길 지도")
+                }
+                HStack(alignment: .lastTextBaseline) {
+                    Text(Format.distanceText(walk.distance)).font(.figure(44))
+                    Spacer()
+                    Text(Format.duration(walk.elapsed)).font(.title2)
+                }
+                if let loaded, loaded.segments.count > 1, !walk.isManual {
+                    Text("중간에 쉬었거나 위치가 잠깐 끊긴 곳은 이어 그리지 않았어요. 거리는 고칠 수 있어요.").font(.subheadline).foregroundStyle(Theme.muted)
+                }
+                let who = dogs.filter { walk.dogIDs.contains($0.id) }.map(\.name)
+                if !who.isEmpty { LabeledContent("함께 간 강아지", value: who.formatted(.list(type: .and))) }
+                if let m = walk.mood { LabeledContent("기분", value: m) }
+                if let t = walk.temperature { LabeledContent("기온", value: "\(Int(t.rounded()))도") }
+                ForEach(WalkMark.Kind.allCases, id: \.self) { k in
+                    let n = loaded?.marks.filter { $0.kind == k }.count ?? 0
+                    if n > 0 { LabeledContent(k.title, value: "\(n)번") }
+                }
+                if !walk.memo.isEmpty { Text(walk.memo) }
+                ForEach(walk.sortedPhotos) { p in
+                    if let i = UIImage(data: p.data) { Image(uiImage: i).resizable().scaledToFit().clipShape(.rect(cornerRadius: 12)).accessibilityLabel("산책 사진") }
+                }
+                Button("엽서 보기") { showPostcard = true }.buttonStyle(.quiet)
+            }
+            .padding(20)
+        }
+        .background(Theme.ground)
+        .navigationTitle(walk.startedAt.formatted(date: .abbreviated, time: .shortened))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Menu {
+                Button("거리와 시간 고치기", systemImage: "pencil") { isEditing = true }
+                if let f = gpx { ShareLink("경로 파일 내보내기", item: f) }
+                Button("산책 지우기", systemImage: "trash", role: .destructive) {
+                    dismiss()
+                    onDelete(walk)
+                }
+            } label: { Label("더 보기", systemImage: "ellipsis") }
+        }
+        .sheet(isPresented: $showPostcard) { PostcardView(walk: walk) }
+        .sheet(isPresented: $isEditing) { ManualWalkView(day: walk.startedAt, walk: walk) }
+        .task { if loaded == nil { loaded = (walk.segments, walk.marks) } }
+    }
+
+    private var gpx: URL? {
+        guard let loaded, !loaded.segments.isEmpty else { return nil }
+        let url = URL.temporaryDirectory.appendingPathComponent("DogEarth-\(walk.startedAt.formatted(.iso8601.year().month().day())).gpx")
+        try? GPX.document(name: walk.postcard(dogs: dogs).title, segments: loaded.segments).write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+}
+
+struct ManualWalkView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Query private var walks: [Walk]
+    var day: Date
+    var walk: Walk?
+    @State private var start = Date.now
+    @State private var minutes = 30
+    @State private var km: Double? = 1.0
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker("시작한 때", selection: $start, in: ...Date.now)
+                Stepper("걸은 시간 \(Format.duration(Double(minutes) * 60))", value: $minutes, in: 1...600, step: minutes < 60 ? 1 : 5)
+                LabeledContent("거리(km)") {
+                    TextField("0", value: $km, format: .number.precision(.fractionLength(0...2))).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.ground)
+            .navigationTitle(walk == nil ? "빠뜨린 산책" : "산책 고치기")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("저장") { save() } }
+            }
+            .onAppear {
+                if let walk {
+                    start = walk.startedAt
+                    minutes = max(1, Int((walk.elapsed / 60).rounded()))
+                    km = (walk.distance / 10).rounded() / 100
+                } else {
+                    let now = Calendar.current.dateComponents([.hour, .minute], from: .now)
+                    start = min(.now, Calendar.current.date(bySettingHour: now.hour ?? 12, minute: now.minute ?? 0, second: 0, of: day) ?? .now)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func save() {
+        let meters = min(200_000, max(0, (km ?? 0) * 1000)), seconds = Double(minutes) * 60
+        if let walk {
+            // 건드리지 않은 값은 반올림으로 바뀌지 않게 둔다.
+            if abs(walk.distance - meters) >= 10 { walk.distance = meters }
+            if abs(walk.elapsed - seconds) >= 60 { walk.elapsed = seconds }
+            walk.startedAt = start
+        } else {
+            context.insert(Walk(manualStart: start, elapsed: seconds, distance: meters, dogIDs: app.walkingDogs.map(\.id), number: walks.count + 1))
+        }
+        if app.commit() {
+            app.planReminders()
+            dismiss()
+        }
+    }
+}
+
+struct NoteEditor: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Query(sort: \Dog.createdAt) private var dogs: [Dog]
+    var day: Date
+    @State var kind = CareNote.Kind.diary
+    @State private var text = ""
+    @State private var kg: Double?
+    @State private var dogID: UUID?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("종류", selection: $kind) { ForEach(CareNote.Kind.writable, id: \.self) { Text($0.title).tag($0) } }
+                if dogs.count > 1 { Picker("강아지", selection: $dogID) { ForEach(dogs) { Text($0.name).tag(Optional($0.id)) } } }
+                if kind == .weight {
+                    LabeledContent("몸무게(kg)") { TextField("0.0", value: $kg, format: .number.precision(.fractionLength(0...2))).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                }
+                TextField(kind == .diary ? "오늘 있었던 일" : "메모", text: $text, axis: .vertical).lineLimit(3...10)
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.ground)
+            .navigationTitle(day.formatted(.dateTime.month().day()))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("저장") {
+                        context.insert(CareNote(kind: kind, date: day, text: text, value: kind == .weight ? kg : nil, dogID: dogID ?? dogs.first?.id))
+                        if app.commit() { dismiss() }
+                    }
+                    .disabled(kind == .weight ? (kg ?? 0) <= 0 : text.isEmpty && kind == .diary)
+                }
+            }
+            .onAppear { dogID = app.walkingDogs.first?.id }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}

@@ -1,0 +1,258 @@
+import AuthenticationServices
+import CryptoKit
+import DogEarthCore
+import Foundation
+import Observation
+import Security
+
+/// 친구와 위치 공유의 현재 상태. 서버 주소가 없으면 `isAvailable`이 거짓이고 화면은 준비 중이라고 알린다.
+@Observable final class SharingStore {
+    enum Phase: Hashable { case unavailable, signedOut, needsRegistration, ready }
+
+    private(set) var phase: Phase
+    private(set) var me: Me?
+    private(set) var friends: [Friend] = []
+    private(set) var share: ActiveShare? { didSet { onShareChange?(share != nil) } }
+    private(set) var locations: [UUID: FriendLocation] = [:]
+    var error: SharingError?
+    /// 초대 링크로 앱을 열었을 때의 토큰.
+    var pendingInvite: String?
+
+    @ObservationIgnored var onShareChange: ((Bool) -> Void)?
+    @ObservationIgnored var homeZone: () -> HomeZone? = { nil }
+    @ObservationIgnored private(set) var service: (any SharingService)?
+    @ObservationIgnored private var throttle = ShareThrottle()
+    @ObservationIgnored private var lastPoint: TrackPoint?
+    @ObservationIgnored private var heartbeat: Task<Void, Never>?
+    @ObservationIgnored private var nonce = ""
+
+    init(service: (any SharingService)? = SharingStore.configuredService()) {
+        self.service = service
+        phase = service == nil ? .unavailable : .signedOut
+    }
+
+    static func configuredService() -> (any SharingService)? {
+        let info = Bundle.main.infoDictionary ?? [:]
+        guard let url = (info["SharingServerURL"] as? String).flatMap(URL.init(string:)), url.scheme != nil,
+              let key = info["SharingServerKey"] as? String, !key.isEmpty else { return nil }
+        return SupabaseSharing(base: url, key: key, tokens: TokenVault.load(), transport: { r in
+            let (data, response) = try await URLSession.shared.data(for: r)
+            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        }, save: { TokenVault.save($0) })
+    }
+
+    // MARK: 로그인과 가입
+
+    func load() async {
+        guard let service, phase != .unavailable else { return }
+        do {
+            apply(try await service.me())
+            if phase == .ready { friends = try await service.friends() }
+        } catch let e as SharingError {
+            if e == .unauthorized { phase = .signedOut } else { error = e }
+        } catch {}
+    }
+
+    func prepare(_ request: ASAuthorizationAppleIDRequest) {
+        nonce = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max)) }.joined()
+        // 이메일과 이름은 쓰지 않으므로 요청하지 않는다.
+        request.requestedScopes = []
+        request.nonce = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func finishSignIn(_ result: Result<ASAuthorization, any Error>) async {
+        guard let service else { return }
+        switch result {
+        case .failure(let e):
+            if (e as? ASAuthorizationError)?.code != .canceled { error = SharingError(code: "apple", hint: "애플 로그인을 마치지 못했어요. 다시 시도해 주세요.") }
+        case .success(let auth):
+            guard let data = (auth.credential as? ASAuthorizationAppleIDCredential)?.identityToken, let token = String(data: data, encoding: .utf8) else {
+                error = .unexpected
+                return
+            }
+            if await attempt({ try await service.signIn(appleIDToken: token, nonce: self.nonce) }) { await load() }
+        }
+    }
+
+    func register(nickname: String, dogs: [PublicDog]) async {
+        guard let service else { return }
+        await attempt {
+            let policies = try await service.policies()
+            self.apply(try await service.register(nickname: nickname, policies: policies))
+            for d in dogs { try await service.saveDog(d) }
+        }
+    }
+
+    private func apply(_ me: Me) {
+        self.me = me
+        phase = me.member == nil ? .needsRegistration : .ready
+        share = me.share
+    }
+
+    // MARK: 친구
+
+    func reloadFriends() async {
+        guard let service, phase == .ready else { return }
+        await attempt { self.friends = try await service.friends() }
+    }
+
+    func invite(_ kind: Invite.Kind) async -> Invite? { await value { try await $0.createInvite(kind) } }
+    func preview(_ token: String) async -> InvitePreview? { await value { try await $0.previewInvite(token: token) } }
+
+    func accept(_ token: String) async -> Bool {
+        guard await value({ try await $0.acceptInvite(token: token) }) != nil else { return false }
+        await reloadFriends()
+        return true
+    }
+
+    func remove(_ id: UUID) async { await cut(id) { try await $0.removeFriend(id) } }
+    func block(_ id: UUID) async { await cut(id) { try await $0.block(id) } }
+
+    /// 관계를 끊으면 응답을 기다리지 않고 화면에서 먼저 지운다. 실패하면 다시 불러와 되돌린다.
+    private func cut(_ id: UUID, _ work: (any SharingService) async throws -> Void) async {
+        guard let service else { return }
+        friends.removeAll { $0.id == id }
+        locations[id] = nil
+        if await attempt({ try await work(service) }), share?.viewers.contains(id) == true {
+            share?.viewers.removeAll { $0 == id }
+            if share?.viewers.isEmpty == true { await stopSharing() }
+        }
+        await reloadFriends()
+    }
+
+    // MARK: 위치 공유
+
+    func giveLocationConsent(_ agreed: Bool) async -> Bool {
+        await value { s in
+            let me = try await s.setLocationConsent(agreed, policies: try await s.policies())
+            self.apply(me)
+            return me
+        } != nil
+    }
+
+    func startSharing(viewers: [UUID], mode: ActiveShare.Mode) async -> Bool {
+        guard let s = await value({ try await $0.startShare(viewers: viewers, mode: mode) }) else { return false }
+        share = s
+        throttle = ShareThrottle()
+        if let p = lastPoint { deliver(p) }
+        keepAlive()
+        return true
+    }
+
+    /// 화면에서는 바로 끈 것으로 보인다. 연결이 없어 서버에 못 알렸으면 될 때까지 다시 보낸다.
+    func stopSharing() async {
+        guard let service, share != nil else { return }
+        share = nil
+        heartbeat?.cancel()
+        for wait in [0.0, 2, 5, 15, 30, 60, 120, 300] {
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if share != nil { return }
+            do {
+                try await service.stopShare()
+                return
+            } catch let e as SharingError where e.code != "offline" && e.code != "unexpected" { return } catch {}
+        }
+        error = SharingError(code: "stop", hint: "서버에 공유 종료를 알리지 못했어요. 새 위치는 보내지 않고, 10분 안에 저절로 끝나요.")
+    }
+
+    func walkMoved(_ p: TrackPoint) {
+        lastPoint = p
+        if share != nil { deliver(p) }
+    }
+
+    func walkEnded() async {
+        lastPoint = nil
+        await stopSharing()
+    }
+
+    private func deliver(_ p: TrackPoint, at now: Date = .now) {
+        guard let service, let share else { return }
+        guard now < share.expiresAt else {
+            self.share = nil
+            heartbeat?.cancel()
+            return
+        }
+        let signal = ShareSignal.make(p, home: homeZone())
+        guard throttle.shouldSend(signal, at: now) else { return }
+        Task {
+            do { self.share?.expiresAt = try await service.send(signal, accuracy: p.accuracy, share: share.id) } catch let e as SharingError {
+                if e.code == "share_ended", self.share?.id == share.id {
+                    self.share = nil
+                    self.heartbeat?.cancel()
+                }
+            }
+        }
+    }
+
+    /// 가만히 서 있어도 공유가 끊기지 않게 한다.
+    private func keepAlive() {
+        heartbeat?.cancel()
+        heartbeat = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                guard let self, !Task.isCancelled, self.share != nil else { return }
+                if let p = self.lastPoint { self.deliver(p) }
+            }
+        }
+    }
+
+    /// 친구 지도가 보이는 동안만 부른다. 부를 때마다 상대에게 열람 기록이 남는다.
+    func watchFriends() async {
+        guard let service else { return }
+        while !Task.isCancelled {
+            if let found = try? await service.friendLocations() { locations = Dictionary(found.map { ($0.friendId, $0) }, uniquingKeysWith: { $1 }) }
+            try? await Task.sleep(for: .seconds(10))
+        }
+        locations = [:]
+    }
+
+    // MARK: 그 밖
+
+    func value<T>(_ work: (any SharingService) async throws -> T) async -> T? {
+        guard let service else { return nil }
+        do { return try await work(service) } catch let e as SharingError { error = e } catch { self.error = .unexpected }
+        return nil
+    }
+
+    func deleteAccount(code: String?) async -> Bool? {
+        let revoked = await value { try await $0.deleteAccount(authorizationCode: code) }
+        if revoked != nil {
+            share = nil
+            me = nil
+            friends = []
+            phase = .signedOut
+        }
+        return revoked
+    }
+
+    @discardableResult private func attempt(_ work: () async throws -> Void) async -> Bool {
+        do {
+            try await work()
+            return true
+        } catch let e as SharingError { error = e } catch { self.error = .unexpected }
+        return false
+    }
+}
+
+/// 로그인 토큰은 이 기기의 키체인에만 둔다.
+nonisolated enum TokenVault {
+    private static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "kr.dogearth.sharing", kSecAttrAccount as String: "tokens"]
+
+    static func load() -> AuthTokens? {
+        var q = query
+        q[kSecReturnData as String] = true
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        return try? JSONDecoder().decode(AuthTokens.self, from: d)
+    }
+
+    static func save(_ t: AuthTokens?) {
+        SecItemDelete(query as CFDictionary)
+        guard let t, let d = try? JSONEncoder().encode(t) else { return }
+        var q = query
+        q[kSecValueData as String] = d
+        // 화면이 잠긴 산책 중에도 위치를 보내야 한다.
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(q as CFDictionary, nil)
+    }
+}

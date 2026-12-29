@@ -37,6 +37,8 @@ public struct Breed: Identifiable, Hashable, Sendable {
     public var shoulderHeight: Double
     /// 주둥이가 짧아 더위와 숨가쁨에 약한 견종.
     public var isFlatFaced: Bool
+    /// 속털이 두꺼워 추위에 강한 견종.
+    public var isColdHardy: Bool { id == "husky" }
     public var coats: [Coat]
 
     public static let all: [Breed] = [

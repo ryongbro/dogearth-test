@@ -1,0 +1,115 @@
+import DogEarthCore
+import SwiftData
+import SwiftUI
+
+/// 첫 화면. 강아지가 맞아 주고, 산책 시작은 언제나 한 번에 누를 수 있다.
+struct PlaceView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Query(sort: \Dog.createdAt) private var dogs: [Dog]
+    @Query private var walks: [Walk]
+    @Query private var notes: [CareNote]
+    @State private var showSettings = false
+    @State private var hasArrived = false
+
+    init() {
+        // 되짚기 날수를 세려면 모든 산책이 필요하지만, 큰 경로 데이터는 읽을 때만 불러온다.
+        _walks = Query(sort: \Walk.startedAt, order: .reverse)
+    }
+
+    private var dog: Dog? { app.walkingDogs.first ?? dogs.first }
+
+    var body: some View {
+        TimelineView(.everyMinute) { t in
+            let sky = PlaceSky(date: t.date, weather: app.weather.now, calendar: .current)
+            ZStack(alignment: .topLeading) {
+                PlaceScene(date: t.date, weather: app.weather.now, trails: walks.prefix(8).map(\.glyph)) {
+                    if let dog {
+                        DogFigure(look: dog.look(walks: walks, notes: notes, now: t.date))
+                            .offset(y: hasArrived ? 0 : 60)
+                            .opacity(hasArrived ? 1 : 0)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    if let dog { header(dog, sky: sky, now: t.date) }
+                    Spacer()
+                    footer
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .padding(.bottom, 20)
+            }
+            .environment(\.colorScheme, sky.isDark ? .dark : .light)
+        }
+        .onAppear {
+            withAnimation(reduceMotion ? nil : .spring(duration: 1.1, bounce: 0.25).delay(0.15)) { hasArrived = true }
+        }
+        .sheet(isPresented: $showSettings) { SettingsView() }
+    }
+
+    private func header(_ dog: Dog, sky: PlaceSky, now: Date) -> some View {
+        let g = greeting(dog, now: now)
+        return HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(g.hello).font(.title2.weight(.semibold))
+                Text(g.next).font(.title3)
+                if let a = app.weather.attribution { WeatherCredit(attribution: a) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 12)
+            Button { showSettings = true } label: {
+                Image(systemName: "gearshape").font(.title3).frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("설정")
+        }
+        .foregroundStyle(sky.text)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 12) {
+            Button("산책 시작") { app.startWalk() }
+                .buttonStyle(.lead)
+                .accessibilityIdentifier("start-walk")
+            Menu {
+                if dogs.filter({ $0.farewellAt == nil }).count > 1 {
+                    Section("함께 갈 강아지") {
+                        ForEach(dogs.filter { $0.farewellAt == nil }) { d in
+                            Toggle(d.name, isOn: .init(get: { app.walkingDogs.contains { $0.id == d.id } }, set: { on in choose(d, on) }))
+                        }
+                    }
+                }
+                Button("오늘은 쉬어 갈래요") { app.noteToday(.rest) }
+                Button("기록 없이 다녀왔어요") { app.noteToday(.walkedWithoutApp) }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Theme.ivory)
+                    .frame(width: 60, height: 60)
+                    .background(Theme.pine.opacity(0.75), in: .circle)
+            }
+            .accessibilityLabel("다른 선택")
+        }
+    }
+
+    private func choose(_ d: Dog, _ on: Bool) {
+        var ids = app.walkingDogs.map(\.id).filter { $0 != d.id }
+        if on { ids.append(d.id) }
+        app.preferences.selectedDogIDs = ids
+    }
+
+    private func greeting(_ dog: Dog, now: Date) -> Greeting {
+        let cal = Calendar.current
+        var c = Greeting.Context(dogName: dog.name, ownerCall: app.preferences.ownerCall)
+        let mine = walks.filter { $0.dogIDs.contains(dog.id) }
+        c.isFirstDay = mine.isEmpty && cal.isDate(dog.createdAt, inSameDayAs: now)
+        c.isBirthday = !dog.isBirthdayEstimated && cal.dateComponents([.month, .day], from: dog.birthday) == cal.dateComponents([.month, .day], from: now)
+        c.weather = app.weather.now
+        c.suitability = app.weather.now.map { Suitability($0, breed: dog.breed, months: dog.months(at: now)) }
+        c.lastWalkEndedAt = mine.first?.endedAt
+        c.distanceToday = mine.filter { cal.isDate($0.startedAt, inSameDayAs: now) }.reduce(0) { $0 + $1.distance }
+        c.lastVisit = app.lastVisit
+        c.isResting = dog.restingSince != nil || notes.contains { $0.kind == .rest && cal.isDate($0.date, inSameDayAs: now) }
+        return Greeting(c, now: now, calendar: cal)
+    }
+}
