@@ -1,0 +1,22 @@
+name: 강아지 움직임 패키지
+on:
+  push:
+    paths: ['ios/DogMotion/**', '.github/workflows/dogmotion.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults: { run: { working-directory: ios/DogMotion } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version && swift --version
+      - name: 시험과 그림
+        run: mkdir -p pictures && DOG_PICTURES="$PWD/pictures" swift test
+      - name: 아이폰용 빌드
+        if: always()
+        run: xcodebuild build -scheme DogMotion-Package -destination 'generic/platform=iOS Simulator' -quiet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: ios/DogMotion/pictures }

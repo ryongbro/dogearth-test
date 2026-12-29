@@ -1,0 +1,1174 @@
+{
+ "version": 1,
+ "note": "각도는 도, 길이는 어깨높이(H) 비율. phase는 [왼앞,오른앞,왼뒤,오른뒤]가 땅에 닿는 시점(한 걸음 주기=1). tail은 [밑동 각도, 말림]의 평소/최대/감춤.",
+ "growth": {
+  "small": {
+   "c": 8.5,
+   "b": 7.5
+  },
+  "medium": {
+   "c": 11.1,
+   "b": 9.18
+  },
+  "large": {
+   "c": 13.5,
+   "b": 10
+  }
+ },
+ "joints": {
+  "shoulder": [
+   53,
+   158
+  ],
+  "elbow": [
+   39,
+   166
+  ],
+  "carpus": [
+   32,
+   204
+  ],
+  "hip": [
+   50,
+   181
+  ],
+  "stifle": [
+   45,
+   163
+  ],
+  "tarsus": [
+   42,
+   178
+  ]
+ },
+ "legLiftMonths": {
+  "small": 7,
+  "medium": 9,
+  "large": 12
+ },
+ "gaits": {
+  "walk": {
+   "speed": 0.44,
+   "phase": [
+    0.17,
+    0.67,
+    0,
+    0.5
+   ]
+  },
+  "trot": {
+   "speed": 1.02,
+   "phase": [
+    0.5,
+    0,
+    0,
+    0.5
+   ]
+  },
+  "gallop": {
+   "speed": 2.05,
+   "phase": [
+    0.42,
+    0.6,
+    0.1,
+    0.95
+   ]
+  }
+ },
+ "moods": {
+  "calm": {
+   "wA": 5,
+   "wHz": 0.9
+  },
+  "happy": {
+   "tl": 0.38,
+   "wA": 30,
+   "wHz": 2.1,
+   "wB": 7,
+   "ear": -0.25,
+   "mouth": 0.75
+  },
+  "greet": {
+   "tl": 0.28,
+   "wA": 46,
+   "wHz": 3,
+   "wB": 9,
+   "wig": 6,
+   "ear": -0.55,
+   "mouth": 0.9,
+   "neck": -9,
+   "piv": -0.015,
+   "hip": -0.015
+  },
+  "alert": {
+   "tl": 1,
+   "tStiff": 1,
+   "wA": 0,
+   "ear": 1,
+   "neck": 13,
+   "headP": 4,
+   "shX": 0.022,
+   "piv": 0.012,
+   "hip": 0.006
+  },
+  "tense": {
+   "tl": 0.92,
+   "tStiff": 1,
+   "wA": 6,
+   "wHz": 4,
+   "wB": -4,
+   "ear": 0.75,
+   "neck": -16,
+   "headP": -4,
+   "shX": 0.035,
+   "hack": 1
+  },
+  "fear": {
+   "tl": -1,
+   "wA": 3,
+   "wHz": 3,
+   "wB": -6,
+   "ear": -1,
+   "neck": -30,
+   "headP": -12,
+   "shX": -0.03,
+   "hip": -0.1,
+   "piv": -0.055,
+   "arch": -14,
+   "trem": 1
+  }
+ },
+ "poses": {
+  "stand": {},
+  "sniff": {
+   "snf": 1,
+   "piv": -0.075,
+   "fx": 0.05,
+   "tl": 0.12
+  },
+  "sit": {
+   "low": 1,
+   "h": 0.21,
+   "settle": 1,
+   "hip": -0.5,
+   "piv": -0.06,
+   "arch": -16,
+   "fx": 0.03,
+   "hx": 0.37,
+   "hz": 0.035,
+   "dH": -20,
+   "tH": 16,
+   "dF": -24,
+   "neck": 14
+  },
+  "down": {
+   "low": 1,
+   "h": 0.23,
+   "settle": 1,
+   "hip": -0.56,
+   "piv": -0.49,
+   "arch": -34,
+   "fx": 0.36,
+   "fz": 0.03,
+   "hx": 0.39,
+   "hz": 0.05,
+   "dF": 52,
+   "cF": -4,
+   "dH": -18,
+   "tH": 26,
+   "neck": 4,
+   "wagK": 0.8
+  },
+  "bow": {
+   "low": 1,
+   "h": 0.17,
+   "settle": 1,
+   "hip": -0.01,
+   "piv": -0.42,
+   "arch": 20,
+   "fx": 0.36,
+   "fz": 0.05,
+   "hx": -0.02,
+   "hz": 0.03,
+   "dF": 52,
+   "cF": -4,
+   "neck": -2,
+   "headP": 14
+  },
+  "poop": {
+   "low": 1,
+   "h": 0.27,
+   "settle": 1,
+   "hip": -0.33,
+   "piv": -0.07,
+   "arch": -58,
+   "fx": -0.02,
+   "hx": 0.13,
+   "hz": 0.05,
+   "dH": -16,
+   "tH": 14,
+   "neck": -12,
+   "headP": -4,
+   "tlSet": 0.85,
+   "tw": 0.9,
+   "wagK": 0,
+   "strain": 1,
+   "ear": -0.3
+  },
+  "peeSquat": {
+   "low": 1,
+   "h": 0.24,
+   "settle": 1,
+   "hip": -0.37,
+   "piv": -0.045,
+   "arch": -20,
+   "fx": 0.03,
+   "hx": 0.12,
+   "hz": 0.07,
+   "dH": -18,
+   "tH": 16,
+   "neck": -6,
+   "tlSet": 0.5,
+   "tw": 0.8,
+   "wagK": 0,
+   "ear": -0.15
+  },
+  "peeLean": {
+   "low": 1,
+   "h": 0.24,
+   "settle": 1,
+   "hip": -0.1,
+   "piv": -0.05,
+   "shX": 0.03,
+   "arch": 10,
+   "fx": 0.03,
+   "hx": -0.15,
+   "hz": 0.03,
+   "neck": -4,
+   "tlSet": 0.25,
+   "wagK": 0
+  },
+  "peeLift": {
+   "h": 0.2,
+   "settle": 0,
+   "lift": 1,
+   "roll": -9,
+   "shZ": -0.055,
+   "shX": 0.035,
+   "hip": -0.025,
+   "piv": -0.02,
+   "neck": -4,
+   "headP": -4,
+   "tlSet": 0.45,
+   "wagK": 0,
+   "tY": -9
+  },
+  "shake": {
+   "shake": 1,
+   "piv": -0.03,
+   "hip": -0.03,
+   "fz": 0.03,
+   "hz": 0.03,
+   "wagK": 0,
+   "neck": -14
+  }
+ },
+ "scripts": {
+  "shake": [
+   {
+    "pose": "shake",
+    "t": 1.35
+   },
+   {
+    "pose": "stand",
+    "t": 0.4
+   }
+  ],
+  "poop": [
+   {
+    "gait": "walk",
+    "speed": 0.26,
+    "pose": "sniff",
+    "t": 1.5
+   },
+   {
+    "gait": "walk",
+    "speed": 0.2,
+    "turn": 85,
+    "pose": "sniff",
+    "t": 4.2
+   },
+   {
+    "pose": "poop",
+    "t": 5.2,
+    "drops": [
+     1.5,
+     2.7,
+     3.7
+    ],
+    "drop": "poop"
+   },
+   {
+    "pose": "stand",
+    "t": 0.3
+   },
+   {
+    "gait": "walk",
+    "speed": 0.42,
+    "t": 1.5
+   },
+   {
+    "pose": "stand",
+    "t": 0.3
+   }
+  ],
+  "peeLift": [
+   {
+    "pose": "sniff",
+    "t": 1.2
+   },
+   {
+    "pose": "peeLift",
+    "t": 3,
+    "flow": "lift"
+   },
+   {
+    "pose": "stand",
+    "t": 0.6
+   }
+  ],
+  "peeSquat": [
+   {
+    "pose": "sniff",
+    "t": 1.3
+   },
+   {
+    "pose": "peeSquat",
+    "t": 3.4,
+    "flow": "squat"
+   },
+   {
+    "pose": "stand",
+    "t": 0.6
+   }
+  ],
+  "peeLean": [
+   {
+    "pose": "sniff",
+    "t": 1.2
+   },
+   {
+    "pose": "peeLean",
+    "t": 3,
+    "flow": "lean"
+   },
+   {
+    "pose": "stand",
+    "t": 0.6
+   }
+  ]
+ },
+ "breeds": {
+  "weesky": {
+   "ko": "위스키",
+   "size": "large",
+   "H": 0.56,
+   "leg": 0.53,
+   "len": 1,
+   "w": 1,
+   "neck": 0.34,
+   "neckA": 43,
+   "head": 0.22,
+   "snout": 0.15,
+   "depth": 0.46,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     -64,
+     24
+    ],
+    "up": [
+     66,
+     78
+    ],
+    "tuck": [
+     -80,
+     -58
+    ],
+    "wag": 1
+   },
+   "tailR": 0.05,
+   "ear": "prick",
+   "earS": 1,
+   "fluff": 0.026,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#2a2b2f",
+    "#f1efea",
+    "#111214"
+   ],
+   "mark": "husky",
+   "rig": {
+    "unit": 0.555,
+    "pad": 0.072,
+    "pivY": 0.892,
+    "hipY": 0.793,
+    "sc": 0.2324,
+    "hu": 0.218,
+    "fa": 0.326,
+    "mc": 0.094,
+    "fe": 0.328,
+    "ti": 0.285,
+    "mt": 0.162,
+    "zF": 0.1225,
+    "zH": 0.086,
+    "zHf": 0.135,
+    "T": 0.811,
+    "V": [
+     [
+      0.364,
+      0.099
+     ],
+     [
+      0.297,
+      0.009
+     ],
+     [
+      0.15,
+      -0.009
+     ]
+    ],
+    "c7": [
+     0.018,
+     0.018
+    ],
+    "neck": 0.364,
+    "tail": 0.71,
+    "tb": [
+     0.009,
+     0.108
+    ],
+    "fx0": 0.115,
+    "hx0": -0.106,
+    "gf": -0.07,
+    "gh": -0.06,
+    "dHa": 12,
+    "tailGap": 0.07,
+    "sink": 0.045
+   },
+   "sniff": [
+    -50,
+    0.24
+   ],
+   "poses": {
+    "sniff": {
+     "piv": -0.24,
+     "fx": -0.05,
+     "hip": -0.03
+    },
+    "down": {
+     "hx": 0.29,
+     "hip": -0.53,
+     "young": [
+      -0.06,
+      0.04
+     ]
+    }
+   },
+   "eye": "#6b4a2c"
+  },
+  "husky": {
+   "ko": "시베리안 허스키",
+   "size": "large",
+   "H": 0.56,
+   "leg": 0.53,
+   "len": 1,
+   "w": 1,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.228,
+   "snout": 0.125,
+   "depth": 0.46,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     -48,
+     30
+    ],
+    "up": [
+     62,
+     95
+    ],
+    "tuck": [
+     -78,
+     -55
+    ],
+    "wag": 1
+   },
+   "tailR": 0.05,
+   "ear": "prick",
+   "earS": 1,
+   "fluff": 0.026,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#6b7079",
+    "#f4f3ef",
+    "#22242a"
+   ],
+   "mark": "husky",
+   "eye": "#7fb4d8"
+  },
+  "jindo": {
+   "ko": "진돗개",
+   "size": "medium",
+   "H": 0.5,
+   "leg": 0.53,
+   "len": 1,
+   "w": 1,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.228,
+   "snout": 0.125,
+   "depth": 0.46,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     74,
+     235
+    ],
+    "up": [
+     88,
+     250
+    ],
+    "tuck": [
+     -60,
+     -40
+    ],
+    "wag": 0.55
+   },
+   "tailR": 0.042,
+   "ear": "prick",
+   "earS": 1,
+   "fluff": 0.018,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#e6cf9f",
+    "#fbf6ea",
+    "#3a2c22"
+   ],
+   "mark": "cheek"
+  },
+  "shiba": {
+   "ko": "시바견",
+   "size": "medium",
+   "H": 0.39,
+   "leg": 0.53,
+   "len": 1,
+   "w": 1,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.24,
+   "snout": 0.125,
+   "depth": 0.46,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     74,
+     235
+    ],
+    "up": [
+     88,
+     250
+    ],
+    "tuck": [
+     -60,
+     -40
+    ],
+    "wag": 0.55
+   },
+   "tailR": 0.048,
+   "ear": "prick",
+   "earS": 1,
+   "fluff": 0.02,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#c8753a",
+    "#f8ead6",
+    "#2c211b"
+   ],
+   "mark": "cheek"
+  },
+  "gsd": {
+   "ko": "저먼 셰퍼드",
+   "size": "large",
+   "H": 0.62,
+   "leg": 0.53,
+   "len": 1.12,
+   "w": 1,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.228,
+   "snout": 0.145,
+   "depth": 0.46,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     -58,
+     30
+    ],
+    "up": [
+     14,
+     20
+    ],
+    "tuck": [
+     -80,
+     -55
+    ],
+    "wag": 1
+   },
+   "tailR": 0.045,
+   "ear": "prick",
+   "earS": 1.25,
+   "fluff": 0.018,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#b9854f",
+    "#caa06c",
+    "#221e1c"
+   ],
+   "mark": "saddle"
+  },
+  "golden": {
+   "ko": "골든 리트리버",
+   "size": "large",
+   "H": 0.58,
+   "leg": 0.53,
+   "len": 1.05,
+   "w": 1.08,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.228,
+   "snout": 0.135,
+   "depth": 0.46,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     -30,
+     22
+    ],
+    "up": [
+     34,
+     16
+    ],
+    "tuck": [
+     -78,
+     -60
+    ],
+    "wag": 1.15
+   },
+   "tailR": 0.05,
+   "ear": "flop",
+   "earS": 1,
+   "fluff": 0.026,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#d9a55c",
+    "#ecc98e",
+    "#2d211a"
+   ],
+   "mark": "plain"
+  },
+  "lab": {
+   "ko": "래브라도 리트리버",
+   "size": "large",
+   "H": 0.57,
+   "leg": 0.53,
+   "len": 1.05,
+   "w": 1.15,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.228,
+   "snout": 0.13,
+   "depth": 0.46,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     -34,
+     12
+    ],
+    "up": [
+     14,
+     6
+    ],
+    "tuck": [
+     -78,
+     -60
+    ],
+    "wag": 1.15
+   },
+   "tailR": 0.04,
+   "ear": "flop",
+   "earS": 1,
+   "fluff": 0.008,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#e8cf9f",
+    "#f3e4c4",
+    "#2d211a"
+   ],
+   "mark": "plain"
+  },
+  "beagle": {
+   "ko": "비글",
+   "size": "medium",
+   "H": 0.37,
+   "leg": 0.49,
+   "len": 1,
+   "w": 1.08,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.24,
+   "snout": 0.13,
+   "depth": 0.46,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     30,
+     18
+    ],
+    "up": [
+     66,
+     20
+    ],
+    "tuck": [
+     -74,
+     -60
+    ],
+    "wag": 1
+   },
+   "tailR": 0.03,
+   "ear": "flop",
+   "earS": 1.3,
+   "fluff": 0.007,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#b46f35",
+    "#f7f2e8",
+    "#241f1d"
+   ],
+   "mark": "tricolor"
+  },
+  "corgi": {
+   "ko": "웰시코기",
+   "size": "medium",
+   "H": 0.29,
+   "leg": 0.29,
+   "len": 1.42,
+   "w": 1.55,
+   "neck": 0.4,
+   "neckA": 50,
+   "head": 0.29,
+   "snout": 0.175,
+   "depth": 0.62,
+   "tailLen": 0.16,
+   "tail": {
+    "rest": [
+     8,
+     10
+    ],
+    "up": [
+     28,
+     10
+    ],
+    "tuck": [
+     -50,
+     -10
+    ],
+    "wag": 1.2
+   },
+   "tailR": 0.06,
+   "ear": "prick",
+   "earS": 1.45,
+   "fluff": 0.026,
+   "pace": 1,
+   "reach": 0.86,
+   "roll": 1.5,
+   "flex": 1,
+   "colors": [
+    "#cb7b39",
+    "#f9f4ea",
+    "#2c211b"
+   ],
+   "mark": "blaze"
+  },
+  "dachshund": {
+   "ko": "닥스훈트",
+   "size": "small",
+   "H": 0.23,
+   "leg": 0.28,
+   "len": 1.72,
+   "w": 1.45,
+   "neck": 0.46,
+   "neckA": 50,
+   "head": 0.31,
+   "snout": 0.26,
+   "depth": 0.6,
+   "tailLen": 0.75,
+   "tail": {
+    "rest": [
+     -58,
+     30
+    ],
+    "up": [
+     14,
+     20
+    ],
+    "tuck": [
+     -80,
+     -55
+    ],
+    "wag": 1
+   },
+   "tailR": 0.04,
+   "ear": "flop",
+   "earS": 1.5,
+   "fluff": 0.01,
+   "pace": 1,
+   "reach": 0.84,
+   "roll": 1.4,
+   "flex": 0.75,
+   "colors": [
+    "#7a4426",
+    "#a8683c",
+    "#1f1713"
+   ],
+   "mark": "plain"
+  },
+  "poodle": {
+   "ko": "푸들",
+   "size": "small",
+   "H": 0.28,
+   "leg": 0.53,
+   "len": 1,
+   "w": 1,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.24,
+   "snout": 0.15,
+   "depth": 0.46,
+   "tailLen": 0.34,
+   "tail": {
+    "rest": [
+     30,
+     18
+    ],
+    "up": [
+     66,
+     20
+    ],
+    "tuck": [
+     -74,
+     -60
+    ],
+    "wag": 1
+   },
+   "tailR": 0.05,
+   "ear": "flop",
+   "earS": 1.35,
+   "fluff": 0.045,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#b9774a",
+    "#c98a5b",
+    "#2a1d16"
+   ],
+   "mark": "plain"
+  },
+  "maltese": {
+   "ko": "말티즈",
+   "size": "small",
+   "H": 0.23,
+   "leg": 0.46,
+   "len": 1,
+   "w": 1.25,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.29,
+   "snout": 0.12,
+   "depth": 0.48,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     74,
+     235
+    ],
+    "up": [
+     88,
+     250
+    ],
+    "tuck": [
+     -60,
+     -40
+    ],
+    "wag": 0.55
+   },
+   "tailR": 0.07,
+   "ear": "flop",
+   "earS": 1.4,
+   "fluff": 0.06,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#fbf8f1",
+    "#ffffff",
+    "#1f1a18"
+   ],
+   "mark": "plain"
+  },
+  "bichon": {
+   "ko": "비숑 프리제",
+   "size": "small",
+   "H": 0.27,
+   "leg": 0.48,
+   "len": 1,
+   "w": 1.25,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.31,
+   "snout": 0.1,
+   "depth": 0.48,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     74,
+     235
+    ],
+    "up": [
+     88,
+     250
+    ],
+    "tuck": [
+     -60,
+     -40
+    ],
+    "wag": 0.55
+   },
+   "tailR": 0.07,
+   "ear": "flop",
+   "earS": 1,
+   "fluff": 0.075,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#fcfaf5",
+    "#ffffff",
+    "#1f1a18"
+   ],
+   "mark": "plain"
+  },
+  "pomeranian": {
+   "ko": "포메라니안",
+   "size": "small",
+   "H": 0.21,
+   "leg": 0.44,
+   "len": 0.9,
+   "w": 1.4,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.29,
+   "snout": 0.1,
+   "depth": 0.52,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     74,
+     235
+    ],
+    "up": [
+     88,
+     250
+    ],
+    "tuck": [
+     -60,
+     -40
+    ],
+    "wag": 0.55
+   },
+   "tailR": 0.09,
+   "ear": "prick",
+   "earS": 0.75,
+   "fluff": 0.11,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#d98d45",
+    "#f3cf9d",
+    "#2c1f17"
+   ],
+   "mark": "cheek"
+  },
+  "chihuahua": {
+   "ko": "치와와",
+   "size": "small",
+   "H": 0.2,
+   "leg": 0.53,
+   "len": 1,
+   "w": 1.05,
+   "neck": 0.38,
+   "neckA": 50,
+   "head": 0.31,
+   "snout": 0.105,
+   "depth": 0.42,
+   "tailLen": 0.55,
+   "tail": {
+    "rest": [
+     30,
+     18
+    ],
+    "up": [
+     66,
+     20
+    ],
+    "tuck": [
+     -74,
+     -60
+    ],
+    "wag": 1
+   },
+   "tailR": 0.03,
+   "ear": "prick",
+   "earS": 1.7,
+   "fluff": 0.007,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#d6ac7b",
+    "#f4e6cf",
+    "#2a1e18"
+   ],
+   "mark": "cheek",
+   "eyeS": 1.35
+  },
+  "frenchie": {
+   "ko": "프렌치 불도그",
+   "size": "small",
+   "H": 0.3,
+   "leg": 0.42,
+   "len": 1.05,
+   "w": 1.65,
+   "neck": 0.32,
+   "neckA": 42,
+   "head": 0.34,
+   "snout": 0.035,
+   "depth": 0.57,
+   "tailLen": 0.08,
+   "tail": {
+    "rest": [
+     8,
+     10
+    ],
+    "up": [
+     28,
+     10
+    ],
+    "tuck": [
+     -50,
+     -10
+    ],
+    "wag": 1.2
+   },
+   "tailR": 0.04,
+   "ear": "prick",
+   "earS": 1.35,
+   "fluff": 0.006,
+   "pace": 0.95,
+   "reach": 0.86,
+   "roll": 3.2,
+   "flex": 0.7,
+   "colors": [
+    "#d5bb95",
+    "#efe2cb",
+    "#2b2422"
+   ],
+   "mark": "mask"
+  },
+  "mix": {
+   "ko": "믹스견",
+   "size": "medium",
+   "H": 0.42,
+   "leg": 0.53,
+   "len": 1,
+   "w": 1,
+   "neck": 0.34,
+   "neckA": 50,
+   "head": 0.228,
+   "snout": 0.125,
+   "depth": 0.46,
+   "tailLen": 0.52,
+   "tail": {
+    "rest": [
+     -48,
+     30
+    ],
+    "up": [
+     62,
+     95
+    ],
+    "tuck": [
+     -78,
+     -55
+    ],
+    "wag": 1
+   },
+   "tailR": 0.038,
+   "ear": "flop",
+   "earS": 0.95,
+   "fluff": 0.02,
+   "pace": 1,
+   "reach": 1,
+   "roll": 1,
+   "flex": 1,
+   "colors": [
+    "#8d6242",
+    "#f1e6d4",
+    "#2a201b"
+   ],
+   "mark": "blaze"
+  }
+ }
+}
