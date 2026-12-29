@@ -52,6 +52,7 @@ public final class Dog {
     /// 이 아이의 평소 꼬리 높이(도, 아래 -). 없으면 견종 기본값
     public var tailRest: Double?
     public private(set) var pos = (x: 0.0, z: 0.0), yaw = 0.0, speed = 0.0, time = 0.0
+    var strideT = 0.0
 
     var turn = 0.0, phase = 0.0, gait = "walk", want = "walk", gaitOn = false, duty = 0.62, freq = 1.0, gw = [1.0, 0, 0], off: [Double]
     var script: (list: [DogConfig.Step], i: Int, t: Double, fired: Int)?
@@ -97,7 +98,7 @@ public final class Dog {
         if let s = script {
             let it = s.list[s.i]; post = it.pose ?? "stand"
             if let g = it.gait { sp = it.speed ?? 0; want = g; turn = (it.turn ?? 0) * deg }
-        } else if let g = cfg.gaits[post] { sp = g.speed; want = post; post = "stand" }
+        } else if let g = cfg.gaits[post] { sp = g.speed * (post == "walk" ? br.step?.speed ?? 1 : 1); want = post; post = "stand" }
         // 멈춘 다음에 앉고, 일어선 다음에 인사한다
         let low0 = (cfg.poses[post]?.v["low"] ?? 0) != 0, moving = speed > 0.05 * (gravity * body.L).squareRoot()
         if post != "bow" { bowing = false } else if !moving && p[.hip] > -0.045 && p[.hx] < 0.03 && !feet.contains(where: { !$0.fore && ahead($0) > 0.07 }) { bowing = true }
@@ -124,11 +125,16 @@ public final class Dog {
 
     /// 발이 제자리보다 앞에 있는 정도(H)
     func ahead(_ f: Foot) -> Double { let h = home(f.i); return ((f.T.x - h.x) * cos(yaw) - (f.T.z - h.z) * sin(yaw)) / body.H }
+    /// 몸 가운데에서 발자국까지의 폭. 속도가 붙을수록 가운데로 모인다
+    private func lane(_ t: [Double]?, _ z0: Double, _ k: Double, _ sp: Double) -> Double {
+        guard let t else { return z0 * (1 - k * sp) }
+        return sp < 0.4 ? lerp(z0, t[0], smooth(0, 0.4, sp)) : lerp(t[0], t[1], smooth(0.4, 1, sp))
+    }
     /// 발의 제자리(세계 좌표)
     func home(_ i: Int) -> V3 {
         let b = body, H = b.H, fore = i < 2, sd: Double = i % 2 == 1 ? 1 : -1, sp = clamp(speed / (gravity * b.L).squareRoot(), 0, 1.4), f = b.T / 2
         var x = J?[i] ?? (fore ? f : -f), z: Double
-        if fore { x += p[.fx] + b.pawF + b.fx0; z = b.zF * (1 - 0.38 * sp) + p[.fz] } else { x += p[.hx] + b.pawH + b.hx0; z = b.zHf * (1 - 0.3 * sp) + p[.hz] }
+        if fore { x += p[.fx] + b.pawF + b.fx0; z = lane(br.step?.tf, b.zF, 0.38, sp) + p[.fz] } else { x += p[.hx] + b.pawH + b.hx0; z = lane(br.step?.th, b.zHf, 0.3, sp) + p[.hz] }
         z *= sd * (1 + 0.22 * b.y * (b.months < 4 ? 1 : 0.5))
         let c = cos(yaw), s = sin(yaw)
         return V3(pos.x + H * (c * x + s * z), 0, pos.z + H * (-s * x + c * z))
@@ -154,18 +160,19 @@ public final class Dog {
         if g == "gallop" && u < 1.15 { g = u < 0.62 ? "walk" : "trot" } else if g == "trot" && u < 0.62 { g = "walk" } else if g == "walk" && u > 0.9 { g = u > 1.35 ? "gallop" : "trot" }
         gait = g; let gi = g == "walk" ? 0 : g == "trot" ? 1 : 2, gph = cfg.gaits[g]!.phase
         for i in 0..<3 { gw[i] += ((i == gi ? 1 : 0) - gw[i]) * min(1, dt * 5) }
-        for i in 0..<4 { off[i] += clamp(wrapHalf(gph[i] - off[i]) * dt * 5, -0.8 * dt, 0.8 * dt) }
+        for i in 0..<4 { off[i] += clamp(wrapHalf(gph[i] + (gi == 0 && i < 2 ? br.step?.lag ?? 0 : 0) - off[i]) * dt * 5, -0.8 * dt, 0.8 * dt) }
         var D = clamp(0.652 - 0.21 * log(ue), 0.27, 0.68) * (g == "gallop" ? 0.86 : g == "trot" ? 0.95 : 1)
         let base = (0.52 / b.L).squareRoot(); var f = (1.314 + 0.762 * log(ue)) * base
         if ue < 1 { f = base * lerp(0.95, 1.314, clamp((ue - 0.35) / 0.65, 0, 1)) }
-        f = max(f, speed * D / (0.74 * H * br.reach)) * (1 + 0.06 * b.y)
+        f = max(f, speed * D / (0.74 * H * br.reach)) * ((1 + 0.06 * b.y) * (g == "gallop" ? 1 : br.step?.freq ?? 1))
+        if g != "gallop" { D *= br.step?.duty ?? 1 }
         duty += (D - duty) * min(1, dt * 8); freq += (f - freq) * min(1, dt * 8)
-        let moving = vt > 0 || speed > 0.2 * U
+        let moving = vt > 0 || speed > 0.2 * U; strideT = moving ? min(strideT + dt, 3) : 0
         if moving && !gaitOn { gaitOn = true }
         if !moving && gaitOn { gaitOn = false; for F in feet where F.mode == .swing { F.mode = .step; F.from = F.T; F.s = 0; F.dur = 0.2 * b.scale; F.up = 0.02 * H } }
         if gaitOn { phase += freq * dt }
         D = duty
-        let liftH = 0.07 * gw[0] + 0.10 * gw[1] + 0.16 * gw[2], steps = feet.filter { $0.mode == .step }.count
+        let liftH = cfg.limb.lift[0] * gw[0] + cfg.limb.lift[1] * gw[1] + cfg.limb.lift[2] * gw[2] + (br.step?.lift ?? 0) * (gw[0] + gw[1] * 0.6), steps = feet.filter { $0.mode == .step }.count
         var cand: Foot?, worst = 0.0
         for F in feet {
             let ph = frac(phase - off[F.i]), was = F.ph ?? ph; F.ph = ph; var hm = home(F.i)
@@ -205,10 +212,10 @@ public final class Dog {
             if b.months < 2.5 { r1.1 += 0.02 * H * sin(phase * 7.3 + Double(F.i) * 2) }
             let m = -speed * Tsw * lerp(1, 0.42, smooth(0.4, 1.3, u)), s2 = s * s, s3 = s2 * s
             let h10 = s3 - 2 * s2 + s, h01 = 3 * s2 - 2 * s3, h11 = s3 - s2
-            let qx = (1 - h01) * r0.0 + h01 * r1.0 + (h10 + h11) * m, qz = lerp(r0.1, r1.1, h01)
+            let qx = (1 - h01) * r0.0 + h01 * r1.0 + (h10 + h11) * m, sweep = sin(.pi * s), qz = lerp(r0.1, r1.1, h01) + F.side * (br.step?.arc ?? 0) * H * sweep * sweep
             let rise = pow(max(sin(.pi * pow(s, 0.85)), 0), 1.6), yy = liftH * (F.fore ? 0.85 : 0.55) * H * (1 - 0.25 * b.old) * rise
             F.T = V3(pos.x + c * qx + sn * qz, yy, pos.z - sn * qx + c * qz); F.s = s
-            let fl: [Double] = F.fore ? [46, 62, 84] : [24, 34, 48], amp = (fl[0] * gw[0] + fl[1] * gw[1] + fl[2] * gw[2]) * (1 - 0.25 * b.old)
+            let fl: [Double] = F.fore ? cfg.limb.foldF : cfg.limb.foldH, amp = ((fl[0] + (F.fore ? br.step?.fold ?? 0 : 0)) * gw[0] + fl[1] * gw[1] + fl[2] * gw[2]) * (1 - 0.25 * b.old)
             let bump = pow(max(sin(.pi * pow(s, 0.8)), 0), 1.6)
             F.th = lerp(F.th0, F.fore ? -4 : -3, smooth(0.35, 0.95, s)) + 22 * bump; F.ce = lerp(F.ce0, 8, smooth(0, 0.9, s)) - amp * bump; F.bend = amp * bump
             if s >= 1 || (ph < D && ph < F.s0 - 0.2) { F.mode = .plant; F.T.y = 0 }

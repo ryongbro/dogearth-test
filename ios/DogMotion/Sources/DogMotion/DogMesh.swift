@@ -9,10 +9,13 @@ public struct DogMesh: Sendable {
     /// 겉모습을 만들 때의 뼈 자세
     public var bind: [Bone] = [], look = Look()
 
-    /// 눈·코·귀·목줄을 붙일 때 쓰는 치수(미터)
+    /// 눈·코·귀·목줄을 붙일 때 쓰는 치수(미터)와 자리(머리 뼈 기준)
+    public struct Eye: Sendable { public var side = 1.0, p = V3.zero, yaw = 0.0, r = 0.01; var world = V3.zero }
+    /// 귀 하나. colors의 w는 털 길이
+    public struct Ear: Sendable { public var side = 1.0, at = V3.zero, positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], colors: [SIMD4<Float>] = [], indices: [UInt32] = [] }
     public struct Look: Sendable {
-        public var H = 0.5, headSize = 0.1, noseX = 0.1, noseWide = 0.1, eyeR = 0.01, eye = "#4a2f1c", flop = false, earL = 0.05, earX = 0.0, earY = 0.0, earZ = 0.0
-        public var earColor = V3.zero, neckL = 0.1, neckR = 0.12
+        public var H = 0.5, headSize = 0.1, noseX = 0.1, noseWide = 1.0, nose = V3.zero, eye = "#5a3a20", flop = false, eyes: [Eye] = [], ears: [Ear] = [], neckL = 0.1, neckR = 0.12
+        var noseWorld = V3.zero
     }
 
     /// 16진수 색 → 선형 색
@@ -42,12 +45,12 @@ public struct DogMesh: Sendable {
         return lerp(lerp(row(Y, Z), row(Y + 1, Z), v), lerp(row(Y, Z + 1), row(Y + 1, Z + 1), v), w)
     }
 
-    /// colors: 털색 세 가지(바탕, 밝은 부분, 어두운 부분). 없으면 견종 기본색. detail 1이 기본, 작게 보일 때는 0.7이면 충분
-    public static func build(breed: String, months: Double, colors: [String]? = nil, detail: Double = 1) -> DogMesh {
+    /// colors: 털색 세 가지(바탕, 밝은 부분, 어두운 부분). 없으면 견종 기본색. detail 1.35가 기본, 작게 보일 때는 0.8이면 충분
+    public static func build(breed: String, months: Double, colors: [String]? = nil, detail: Double = 1.35) -> DogMesh {
         let d = Dog(breed: breed, months: months); d.bind = true; d.p[.wA] = 0; d.solve(0)
         if let colors { for (i, c) in colors.prefix(3).enumerated() { d.br.colors[i] = c } }
-        let cones = shape(d); var m = surface(cones, H: d.body.H, detail: detail); m.bind = d.frame.bones
-        m.paint(cones, d); m.look = looks(d); return m
+        let cones = shape(d); let (m0, field) = surface(cones, H: d.body.H, detail: detail); var m = m0; m.bind = d.frame.bones
+        m.look = looks(d, field); m.paint(cones, d); return m
     }
 
     // MARK: 몸을 이루는 원뿔들
@@ -69,11 +72,24 @@ public struct DogMesh: Sendable {
         func hd(_ x: Double, _ yy: Double, _ z: Double) -> V3 { headBone.B.world(headBone.p, V3(x * H, yy * H, z * H)) }
         cap(o.c7, mid, 0.125, 0.108, ("thorax", "neck1"), 0.06, 0.9, .neck, 1.35); cap(mid, o.head, 0.108, hs * 0.44, ("neck1", "neck2"), 0.05, 0.92, .neck, 1.35)
         cap(at(px + 0.01, top - 0.085), mid, 0.075, 0.085, ("thorax", "neck1"), 0.07, 0.95, .neck, 1.2)
-        cap(hd(hs * 0.12, hs * 0.02, 0), hd(hs * 0.3, hs * 0.05, 0), hs * 0.47, hs * 0.43, HH, 0.03, 1.02, .skull, 0.55)
-        for s in [-1.0, 1] { cap(hd(hs * 0.22, -hs * 0.16, s * hs * 0.24), hd(hs * 0.4, -hs * 0.17, s * hs * 0.13), hs * 0.25, hs * 0.19, HH, 0.035, 1, .cheek, 0.7) }
-        let nx = b.snout + hs * 0.5, mr = br.mark == "mask" ? 1.5 : 1.0
-        cap(hd(hs * 0.42, -hs * 0.1, 0), hd(nx - 0.034, -0.036, 0), hs * 0.27 * mr, max(0.028, hs * 0.165) * mr, HH, 0.035, 1, .muzzle, 0.25)
-        cap(hd(hs * 0.34, -hs * 0.27, 0), hd(nx - 0.05, -0.072 * (hs / 0.2).squareRoot(), 0), hs * 0.15, 0.022 * mr, ("jaw", "jaw"), 0.012, 1.1, .jaw, 0.25)
+        // 머리: 머리통, 눈썹뼈, 광대, 콧등, 윗입술, 아래턱(단위는 머리 크기 hs)
+        let e9 = (b.snout + hs * 0.5) / hs, flat = b.snout / hs < 0.3
+        func hc(_ a: V3, _ e: V3, _ r1: Double, _ r2: Double, _ k: Double, _ zs: Double, _ tag: Tag, _ fur: Double) {
+            cap(hd(a.x * hs, a.y * hs, a.z * hs), hd(e.x * hs, e.y * hs, e.z * hs), r1 * hs, r2 * hs, tag == .jaw ? ("jaw", "jaw") : HH, k * hs / 0.228, zs, tag, fur) }
+        hc(V3(0.09, 0.03, 0), V3(0.33, 0.06, 0), 0.41, 0.345, 0.03, 1.03, .skull, 0.42)
+        for s in [-1.0, 1] {
+            hc(V3(0.10, -0.14, s * 0.20), V3(0.30, -0.14, s * 0.17), 0.25, 0.20, 0.04, 1, .cheek, 0.62); hc(V3(0.34, -0.03, s * 0.19), V3(0.50, -0.05, s * 0.13), 0.165, 0.125, 0.03, 1, .cheek, 0.28)
+            hc(V3(0.42, 0.19, s * 0.13), V3(0.49, 0.165, s * 0.155), 0.115, 0.085, 0.03, 1, .skull, 0.2)
+        }
+        if flat {
+            hc(V3(0.36, -0.06, 0), V3(0.53, -0.05, 0), 0.25, 0.19, 0.03, 1.25, .muzzle, 0.12)
+            for s in [-1.0, 1] { hc(V3(0.40, -0.15, s * 0.15), V3(0.56, -0.12, s * 0.075), 0.155, 0.13, 0.012, 1, .muzzle, 0.1) }
+            hc(V3(0.28, -0.29, 0), V3(0.55, -0.255, 0), 0.14, 0.095, 0.006, 1.6, .jaw, 0.1)
+        } else {
+            hc(V3(0.44, 0.01, 0), V3(e9 - 0.125, -0.015, 0), 0.20, 0.118, 0.03, 0.98, .muzzle, 0.12)
+            for s in [-1.0, 1] { hc(V3(0.52, -0.10, s * 0.075), V3(e9 - 0.135, -0.085, s * 0.045), 0.115, 0.088, 0.014, 1, .muzzle, 0.1) }
+            hc(V3(0.28, -0.25, 0), V3(e9 - 0.20, -0.195, 0), 0.125, 0.062, 0.005, 1.18, .jaw, 0.1)
+        }
         // 다리
         for i in 0..<4 {
             let L = o.legs[i], q = L.pts, n = d.feet[i].name, f = i < 2, side = String(n.prefix(1)), N = (f ? ["scap", "hum", "rad", "mc"] : ["fem", "tib", "mt"]).map { idx($0 + side) }, paw = idx("paw" + n)
@@ -98,7 +114,7 @@ public struct DogMesh: Sendable {
 
     // MARK: 표면 추출(naive surface nets)
 
-    private static func surface(_ P: [Cone], H: Double, detail: Double) -> DogMesh {
+    private static func surface(_ P: [Cone], H: Double, detail: Double) -> (DogMesh, (V3) -> Double) {
         let cell = 0.0165 * H / detail, mg = 0.05 * H; var lo = V3(1e9, 1e9, 1e9), hi = V3(-1e9, -1e9, -1e9)
         for p in P { let r = max(p.ra, p.rb) * max(1, p.zs) + mg; for i in 0..<3 { lo[i] = min(lo[i], p.a[i] - r, p.b[i] - r); hi[i] = max(hi[i], p.a[i] + r, p.b[i] + r) } }
         let n = (0..<3).map { Int(((hi[$0] - lo[$0]) / cell).rounded(.up)) + 1 }, st = [1, n[0], n[0] * n[1]]
@@ -150,7 +166,7 @@ public struct DogMesh: Sendable {
         }
         var m = DogMesh(); m.indices = ind; m.positions = pos.map(\.float); let e = cell * 0.8
         m.normals = pos.map { p in V3(samp(p.x + e, p.y, p.z) - samp(p.x - e, p.y, p.z), samp(p.x, p.y + e, p.z) - samp(p.x, p.y - e, p.z), samp(p.x, p.y, p.z + e) - samp(p.x, p.y, p.z - e)).unit.float }
-        return m
+        return (m, { samp($0.x, $0.y, $0.z) })
     }
 
     // MARK: 뼈 가중치, 털 길이, 무늬
@@ -172,7 +188,7 @@ public struct DogMesh: Sendable {
             for _ in 0..<4 { var mi = -1, mv = 0.0; for a in 0..<wt.count where wt[a] > mv { mi = a; mv = wt[a] }; if mi < 0 { break }; pick.append((mi, mv)); tot += mv; wt[mi] = 0 }
             for (k, q) in pick.enumerated() { ji[k] = UInt16(q.0); jw[k] = Float(q.1 / tot) }
             joints.append(ji); weights.append(jw)
-            let T = bp.tag, fur = fsum / ws * (br.fluff + 0.008 + 0.012 * y) * H * (T == .tail ? 0.8 : 1)
+            let T = bp.tag; var fur = fsum / ws * (br.fluff + 0.008 + 0.012 * y) * H * (T == .tail ? 0.8 : 1)
             // 무늬
             let X = p.x / H, Y = p.y / H, Z = abs(p.z) / H, r = (DogMesh.noise(X * 26, Y * 26, p.z / H * 26) - 0.5) * 0.05, dx = p.x - hb.p.x, dy = p.y - hb.p.y
             let hx = (dx * hb.B.x.x + dy * hb.B.x.y) / H / hs, hy = (dx * hb.B.y.x + dy * hb.B.y.y) / H / hs, hz = Z / hs, face = T.face, snout = T == .muzzle || T == .jaw
@@ -199,17 +215,61 @@ public struct DogMesh: Sendable {
             }
             var c = c0.mixed(c1, clamp(li, 0, 1)).mixed(c2, clamp(dk * (1 - li), 0, 1))
             if grey > 0 && face { c = c.mixed(V3(0.72, 0.72, 0.72), grey * (snout ? 1 : 0.45)) }
+            if face {                                                  // 눈가, 코 둘레, 입술은 털이 짧고 어둡다
+                var bare = 0.0, m1 = 9.0, m2 = 9.0
+                for e in look.eyes { let q = p.minus(e.world).length / e.r; bare = max(bare, smooth(1.5, 1, q)); fur *= smooth(0.95, 2.1, q) }
+                let nq = p.minus(look.noseWorld).length / look.headSize; bare = max(bare, smooth(0.17, 0.11, nq) * 0.9); fur *= smooth(0.10, 0.30, nq)
+                for (a, q) in P.enumerated() { if q.tag == .jaw { m1 = min(m1, ds[a].0) } else if q.tag == .muzzle { m2 = min(m2, ds[a].0) } }
+                let lip = hx > 0.40 ? smooth(0.009, 0.002, abs(m1 - m2) / H) * smooth(0.40, 0.50, hx) : 0; bare = max(bare, lip); fur *= 1 - lip
+                c = c.mixed(V3(0.012, 0.009, 0.008), bare)
+            }
             let sh = 0.93 + 0.14 * DogMesh.noise(X * 60, Y * 60, p.z / H * 60); colors.append(SIMD4(Float(c.x * sh), Float(c.y * sh), Float(c.z * sh), Float(fur)))
         }
     }
 
-    private static func looks(_ d: Dog) -> Look {
-        let b = d.body, br = d.br, H = b.H, hs = b.head * H, y = b.y; var l = Look(); let flop = br.ear == "flop", mask = br.mark == "mask"
-        l.H = H; l.headSize = hs; l.noseX = (b.snout + b.head * 0.5) * H; l.noseWide = hs * (mask ? 0.13 : 0.1); l.eyeR = hs * 0.1 * (br.eyeS ?? 1) * (1 + 0.12 * y); l.eye = br.eye ?? l.eye; l.flop = flop
-        l.earL = hs * (flop ? 0.68 : 0.55) * br.earS * (1 - (flop ? 0 : 0.22) * y); l.earX = hs * (flop ? 0.12 : 0.2); l.earY = hs * (flop ? 0.33 : 0.36); l.earZ = hs * (flop ? 0.4 : 0.27) + (flop ? br.fluff * H * 0.35 : 0)
-        l.earColor = hex(br.colors[br.mark == "saddle" || mask ? 2 : 0]); if mask { l.earColor = l.earColor.mixed(hex(br.colors[0]), 0.7) }
-        l.neckL = b.neck * H; l.neckR = (0.121 + br.fluff * 0.45 + 0.02 * y) * H
+    private static func looks(_ d: Dog, _ field: (V3) -> Double) -> Look {
+        let b = d.body, br = d.br, H = b.H, hs = b.head, y = b.y, flat = b.snout / hs < 0.3, head = d.frame.bones.first { $0.name == "head" }!, e9 = (b.snout + hs * 0.5) / hs; var l = Look()
+        l.H = H; l.headSize = hs * H; l.noseX = (b.snout + hs * 0.5) * H; l.noseWide = br.mark == "mask" ? 1.25 : 1; l.eye = br.eye ?? l.eye; l.flop = br.ear == "flop"; l.neckL = b.neck * H; l.neckR = (0.121 + br.fluff * 0.45 + 0.02 * y) * H
+        func world(_ q: V3) -> V3 { head.B.world(head.p, q.times(hs * H)) }
+        // 머리 안에서 밖으로 나아가 표면을 만나는 자리
+        func ray(_ o: V3, _ dir: V3) -> (V3, V3) { let D = dir.unit; var t = 0.0; for _ in 0..<400 { if field(world(o.plus(D, t))) > 0 { break }; t += 0.004 }; return (o.plus(D, t), D) }
+        let er = 0.082 * (br.eyeS ?? 1) * (1 + 0.14 * y), yaw = flat ? 0.40 : 0.47
+        l.eyes = [-1.0, 1].map { s in let (q, D) = ray(V3(0.30, 0.085, s * 0.10), V3(cos(yaw) * 0.99, 0.02, s * sin(yaw))); return Eye(side: s, p: q.plus(D, -er * 0.80).times(hs * H), yaw: yaw, r: er * hs * H, world: world(q)) }
+        let (q, _) = ray(V3(flat ? 0.3 : e9 - 0.3, flat ? 0.015 : 0.012, 0), V3(1, 0, 0)); l.nose = V3((q.x - 0.035) * hs * H, q.y * hs * H, 0); l.noseWorld = world(q)
+        l.ears = [-1.0, 1].map { ear($0, br, b) }
         return l
+    }
+
+    /// 귀: 앞뒤 두 면으로 된 잎 모양. 서는 귀는 앞을 향해 오목하고, 늘어진 귀는 뺨을 따라 내려온다
+    private static func ear(_ s: Double, _ br: BreedDef, _ b: DogBody) -> Ear {
+        let flop = br.ear == "flop", H = b.H, hs = b.head * H, L = hs * (flop ? 0.60 : 0.56) * pow(br.earS, 0.7) * (1 - (flop ? 0 : 0.22) * b.y), U = 12, V = 14, round = !flop && br.earS > 1.3
+        let c0 = hex(br.colors[0]), c1 = hex(br.colors[1]), c2 = hex(br.colors[2])
+        let back = br.mark == "saddle" ? c0.mixed(c2, 0.8) : br.mark == "mask" ? c0.mixed(c2, 0.3) : flop ? c0.times(br.colors[0] > "#f" ? 0.95 : 0.78) : c0
+        let inner = c1.mixed(c0, 0.25).mixed(V3(0.62, 0.36, 0.30), 0.32), long = (flop ? 0.30 : 0.12) * (br.fluff + 0.006) * H
+        var e = Ear(), pos: [V3] = [], nor = [V3](repeating: .zero, count: 2 * (U + 1) * (V + 1))
+        e.side = s; e.at = V3(hs * (flop ? 0.13 : 0.10), hs * (flop ? 0.30 : 0.33), s * hs * (flop ? 0.335 : 0.235))
+        for front in [false, true] { for j in 0...V { for i in 0...U {
+            let t = Double(j) / Double(V), u = Double(i) / Double(U) * 2 - 1, q = max(1 - u * u, 0), q5 = q.squareRoot(); var P = V3.zero
+            if flop {
+                let w = 0.27 * (0.70 + 0.55 * t) * max(0, 1 - pow(t, 6)).squareRoot(), out = 0.17 * sin(.pi * min(1, t * 1.15)) * (1 - 0.35 * u * u), thick = (front ? -0.035 : 0.035) * q5 * (1 - 0.4 * t)
+                P = V3(u * w + 0.10 * t - 0.02, 0.05 - t * 1.02 + 0.05 * q * (1 - t), s * (0.05 + out - 0.05 * t + thick))
+            } else {
+                let w = 0.35 * (0.72 + 0.28 * smooth(0, 0.28, t)) * pow(max(0, 1 - pow(t, round ? 3 : 1.75)), round ? 0.6 : 0.82), cup = 0.26 * (1 - 0.75 * t), thick = front ? 0.02 - 0.05 * q * (1 - t) : -0.055 * q5 * (1 - 0.7 * t)
+                P = V3(cup * u * u * 0.9 - 0.10 * (1 - t) + 0.05 * t * t + thick, -0.14 + t * 1.12, u * w)
+            }
+            pos.append(P.times(L)); let edge = smooth(0.55, 0.95, abs(u)), c = (front ? inner.mixed(back, edge * 0.8) : back).times(front ? 0.85 : 1)
+            let f0 = long * (front ? 0.5 + 0.5 * edge : 1) * (flop ? 0.55 + 0.6 * t : 0.9), fur = f0 + 0.004 * H * (front ? 0.6 : 1); e.colors.append(SIMD4(c.float, Float(fur)))
+        } } }
+        let n = (U + 1) * (V + 1)
+        for f in 0..<2 {
+            var tri: [Int] = [], facing = 0.0
+            for j in 0..<V { for i in 0..<U { let a = f * n + j * (U + 1) + i, c = a + U + 1; tri += [a, c, a + 1, a + 1, c, c + 1] } }
+            for k in stride(from: 0, to: tri.count, by: 3) { let A = tri[k], m = pos[tri[k + 1]].minus(pos[A]).cross(pos[tri[k + 2]].minus(pos[A])); for q in tri[k..<(k + 3)] { nor[q] = nor[q].plus(m) } }
+            for i in (f * n)..<((f + 1) * n) { let l = nor[i].length; nor[i] = l > 0 ? nor[i].times(1 / l) : nor[i]; facing += flop ? nor[i].z * s : -nor[i].x }
+            if (f == 1 ? -facing : facing) < 0 { for i in (f * n)..<((f + 1) * n) { nor[i] = nor[i].times(-1) }; for k in stride(from: 0, to: tri.count, by: 3) { tri.swapAt(k + 1, k + 2) } }      // 두 면이 서로 바깥을 보게 한다
+            e.indices += tri.map(UInt32.init)
+        }
+        e.positions = pos.map(\.float); e.normals = nor.map(\.float); return e
     }
 }
 

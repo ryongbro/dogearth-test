@@ -5,7 +5,9 @@ struct DogConfig: Decodable {
     struct Growth: Decodable { let c: Double, b: Double }
     struct Gait: Decodable { let speed: Double, phase: [Double] }
     struct Step: Decodable { let gait: String?, speed: Double?, turn: Double?, pose: String?, t: Double, drops: [Double]?, drop: String?, flow: String? }
-    let growth: [String: Growth], joints: [String: [Double]], legLiftMonths: [String: Double]
+    /// 다리를 앞뒤로 흔들 때 마디 사이 각도, 발을 드는 높이와 접는 정도
+    struct Limb: Decodable { let swingF, swingH, bendF, bendH: Double, lift: [Double], foldF: [Double], foldH: [Double] }
+    let limb: Limb, growth: [String: Growth], joints: [String: [Double]], legLiftMonths: [String: Double]
     let gaits: [String: Gait], moods: [String: [String: Double]], poses: [String: PoseDef], scripts: [String: [Step]], breeds: [String: BreedDef]
 
     static let shared: DogConfig = {
@@ -34,10 +36,16 @@ struct RigDef: Decodable {
     let V: [[Double]], c7: [Double], tb: [Double]
 }
 
+/// 그 아이만의 걸음새. 발 사이 폭(tf, th: 걷기와 빠른 걸음), 앞뒤 발의 박자(lag), 발놀림(freq), 디딤 시간(duty), 탄력(bob), 몸 흔들림(sway, roll, yaw)
+struct StepStyle: Decodable {
+    var tf: [Double]?, th: [Double]?, lag: Double?, freq: Double?, duty: Double?, lift: Double?, fold: Double?, arc: Double?, bob: Double?, sway: Double?, roll: Double?, yaw: Double?, toe: Double?, speed: Double?
+}
+
 struct BreedDef: Decodable {
     let ko: String, size: String, H: Double, leg: Double, len: Double, w: Double, neck: Double, neckA: Double, head: Double, snout: Double, depth: Double
     let tailLen: Double, tail: TailDef, tailR: Double, ear: String, earS: Double, fluff: Double, pace: Double, reach: Double, roll: Double, flex: Double
     var colors: [String]; let mark: String, eye: String?, eyeS: Double?
+    let step: StepStyle?
     var rig: RigDef?, sniff: [Double]?, poses: [String: PoseDef]?
     /// 외부 3D 모델 뼈대에 맞춘 값을 뺀, 코드로 만든 몸
     var plain: BreedDef { var b = self; b.rig = nil; b.sniff = nil; b.poses = nil; return b }
