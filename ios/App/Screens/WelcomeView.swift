@@ -52,10 +52,14 @@ struct DogEditor: View {
     var body: some View {
         Form {
             Section {
-                DogFigure(look: DogLook(name: trimmed.isEmpty ? "강아지" : trimmed, breed: breed, months: shownMonths, coatIndex: coatIndex, isMale: isMale, tailRest: tailRest))
-                    .frame(width: 290, height: 290)
-                    .frame(height: 170)
-                    .frame(maxWidth: .infinity)
+                // 그림 둘레의 여백이 넓어 칸보다 크게 그리고 넘치는 곳을 자른다.
+                Color.clear
+                    .frame(height: 190)
+                    .overlay {
+                        DogFigure(look: DogLook(name: trimmed.isEmpty ? "강아지" : trimmed, breed: breed, months: shownMonths, coatIndex: coatIndex, isMale: isMale, tailRest: tailRest))
+                            .frame(width: 440, height: 440)
+                            .offset(y: 16)
+                    }
                     .clipped()
                     .listRowBackground(Color(hex: "#A9C4C9"))
             }
