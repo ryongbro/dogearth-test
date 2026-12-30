@@ -6,7 +6,7 @@ extension AppModel {
     /// 모든 기록을 폴더 하나로 모아 압축한다. 다른 앱에서도 읽을 수 있게 JSON, GPX, JPEG로 쓴다.
     func exportAll() -> URL? {
         struct DogOut: Encodable { var id: UUID, name: String, breed: String, birthday: Date, isBirthdayEstimated: Bool }
-        struct WalkOut: Encodable { var id: UUID, startedAt: Date, endedAt: Date, seconds: Double, meters: Double, dogs: [UUID], mood: String?, memo: String, marks: [WalkMark], route: String?, photos: [String] }
+        struct WalkOut: Encodable { var id: UUID, startedAt: Date, endedAt: Date, seconds: Double, meters: Double, dogs: [UUID], mood: String?, friendDog: String?, memo: String, marks: [WalkMark], route: String?, photos: [String] }
         struct NoteOut: Encodable { var date: Date, kind: String, text: String, kg: Double?, dog: UUID? }
         struct DayOut: Encodable { var title: String, date: Date, yearly: Bool, dog: UUID? }
         struct GrowthOut: Encodable { var dog: UUID?, months: Double, photo: String }
@@ -29,7 +29,7 @@ extension AppModel {
                     route = "routes/\(w.id.uuidString).gpx"
                     try GPX.document(name: w.startedAt.formatted(.iso8601), segments: segments).write(to: dir.appendingPathComponent(route!), atomically: true, encoding: .utf8)
                 }
-                return WalkOut(id: w.id, startedAt: w.startedAt, endedAt: w.endedAt, seconds: w.elapsed, meters: w.distance, dogs: w.dogIDs, mood: w.mood, memo: w.memo, marks: w.marks, route: route, photos: try w.sortedPhotos.map(write))
+                return WalkOut(id: w.id, startedAt: w.startedAt, endedAt: w.endedAt, seconds: w.elapsed, meters: w.distance, dogs: w.dogIDs, mood: w.mood, friendDog: w.friendDog, memo: w.memo, marks: w.marks, route: route, photos: try w.sortedPhotos.map(write))
             }
             let all = All(
                 dogs: fetch(FetchDescriptor<Dog>()).map { DogOut(id: $0.id, name: $0.name, breed: $0.breed.name, birthday: $0.birthday, isBirthdayEstimated: $0.isBirthdayEstimated) },

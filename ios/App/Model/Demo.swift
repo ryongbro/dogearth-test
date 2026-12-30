@@ -2,6 +2,7 @@
 import DogEarthCore
 import Foundation
 import SwiftData
+import UIKit
 
 /// 화면 시험용 예시. 배포용 앱에는 들어가지 않는다. 위치는 서울숲 둘레이고 사람과 강아지는 지어낸 것이다.
 enum Demo {
@@ -49,12 +50,27 @@ enum Demo {
             }
             s.apply(.marked(WalkMark(kind: .pee, at: start + 200, coordinate: s.latest?.coordinate)))
             s.apply(.ended(at: start + Double(turns) * 18))
-            context.insert(Walk(s, number: number, weather: nil))
+            let walk = Walk(s, number: number, weather: nil)
+            context.insert(walk)
+            if number % 3 == 2 { context.insert(Photo(data: picture(number), takenAt: start, walk: walk)) }
         }
         context.insert(CareNote(kind: .weight, date: now - 86400 * 9, value: 24.3, dogID: dog.id))
         context.insert(CareNote(kind: .diary, date: now - 86400 * 4, text: "마당에서 눈을 처음 봤다.", dogID: dog.id))
         context.insert(SpecialDay(title: "처음 만난 날", date: cal.date(byAdding: .day, value: 23, to: now)!, isYearly: true, dogID: dog.id))
         try? context.save()
+    }
+}
+
+extension Demo {
+    /// 사진 칸을 확인하기 위한 풍경 그림.
+    private static func picture(_ n: Int) -> Data {
+        let size = CGSize(width: 900, height: 1200), hue = Double(n % 7) * 0.03
+        return UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.8) { c in
+            for (i, y) in [0, 640, 780, 960].enumerated() {
+                UIColor(hue: (i == 0 ? 0.08 : 0.4) + hue, saturation: 0.18 + Double(i) * 0.1, brightness: 0.86 - Double(i) * 0.17, alpha: 1).setFill()
+                if i == 0 { c.fill(CGRect(origin: .zero, size: size)) } else { c.cgContext.fillEllipse(in: CGRect(x: -500 + (n * 97 + i * 260) % 500, y: y, width: 1900, height: 1400)) }
+            }
+        }
     }
 }
 

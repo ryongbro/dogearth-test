@@ -85,25 +85,17 @@ struct PostcardView: View {
                     }
                     VStack(alignment: .leading, spacing: 10) {
                         Text("오늘 어땠나요?").font(.headline)
-                        ScrollView(.horizontal) {
-                            HStack {
-                                ForEach(Self.moods, id: \.self) { m in
-                                    let isOn = walk.mood == m
-                                    Button(m) { walk.mood = isOn ? nil : m }
-                                        .font(.subheadline.weight(isOn ? .semibold : .regular))
-                                        .foregroundStyle(isOn ? Theme.pine : Theme.ink)
-                                        .padding(.horizontal, 16)
-                                        .frame(minHeight: 44)
-                                        .background(isOn ? Theme.brass : Theme.surface, in: .capsule)
-                                        .accessibilityAddTraits(isOn ? .isSelected : [])
-                                }
-                            }
-                        }
-                        .scrollIndicators(.hidden)
+                        Choices(all: Self.moods, chosen: $walk.mood)
                         TextField("기억하고 싶은 일", text: $walk.memo, axis: .vertical)
                             .lineLimit(2...6)
                             .padding(14)
                             .background(Theme.surface, in: .rect(cornerRadius: 14))
+                    }
+                    if !friendDogs.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("같이 걸은 친구가 있나요?").font(.headline)
+                            Choices(all: friendDogs, chosen: $walk.friendDog)
+                        }
                     }
                 }
                 .padding(20)
@@ -118,7 +110,7 @@ struct PostcardView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("보관하기") { close() }.accessibilityIdentifier("keep-postcard") }
             }
             .onChange(of: picked) { addPicked() }
-            .task(id: walk.sortedPhotos.first?.id) {
+            .task(id: "\(walk.sortedPhotos.first?.id.uuidString ?? "")\(walk.friendDog ?? "")") {
                 photo = if let p = walk.sortedPhotos.first { await PhotoData.load(p.data, side: 1400) } else { nil }
                 rendered = render()
             }
@@ -131,6 +123,13 @@ struct PostcardView: View {
         }
         .noticeAlert(app)
         .interactiveDismissDisabled(isFresh)
+    }
+
+    /// 친구를 끊은 뒤에도 이미 고른 이름은 남는다.
+    private var friendDogs: [String] {
+        var names = app.sharing.friends.flatMap(\.dogs).map(\.name)
+        if let n = walk.friendDog, !names.contains(n) { names.append(n) }
+        return names.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
     private func render() -> Image? {
@@ -174,6 +173,30 @@ struct PostcardView: View {
         }
         context.insert(Photo(data: small, takenAt: walk.endedAt, walk: walk))
         app.commit()
+    }
+}
+
+/// 하나만 고르는 단추 줄. 고른 것을 다시 누르면 비운다.
+private struct Choices: View {
+    var all: [String]
+    @Binding var chosen: String?
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack {
+                ForEach(all, id: \.self) { m in
+                    let isOn = chosen == m
+                    Button(m) { chosen = isOn ? nil : m }
+                        .font(.subheadline.weight(isOn ? .semibold : .regular))
+                        .foregroundStyle(isOn ? Theme.pine : Theme.ink)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(isOn ? Theme.brass : Theme.surface, in: .capsule)
+                        .accessibilityAddTraits(isOn ? .isSelected : [])
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
     }
 }
 

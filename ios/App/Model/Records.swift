@@ -76,6 +76,8 @@ extension Dog {
     var wasSnowing: Bool = false
     /// 저장할 때 정한 순번. 앞의 산책을 지워도 엽서의 글이 바뀌지 않는다.
     var number: Int = 1
+    /// 함께 걸은 친구 강아지의 이름.
+    var friendDog: String?
     /// 빠뜨려서 직접 적은 산책.
     var isManual: Bool = false
     @Relationship(deleteRule: .cascade, inverse: \Photo.walk) var photos: [Photo]? = []
@@ -119,7 +121,7 @@ extension Dog {
 
     func postcard(dogs: [Dog]) -> Postcard {
         let names = dogs.filter { dogIDs.contains($0.id) }.map(\.name)
-        return Postcard(.init(walkID: id, dogName: Self.together(names), startedAt: startedAt, distance: distance, elapsed: elapsed, walkNumber: number, isRaining: wasRaining, isSnowing: wasSnowing, temperature: temperature), calendar: .current)
+        return Postcard(.init(walkID: id, dogName: Self.together(names), startedAt: startedAt, distance: distance, elapsed: elapsed, walkNumber: number, isRaining: wasRaining, isSnowing: wasSnowing, temperature: temperature, friendDogName: friendDog), calendar: .current)
     }
 
     /// 둘이면 함께 부르고, 셋부터는 첫 아이와 나머지로 줄인다.

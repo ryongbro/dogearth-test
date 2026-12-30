@@ -22,6 +22,9 @@ struct RecordsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    if let m = Memory.pick(walks.map(\.startedAt), now: .now, calendar: cal) {
+                        NavigationLink(value: walks[m.index]) { MemoryRow(walk: walks[m.index], label: m.label) }.buttonStyle(.plain)
+                    }
                     monthHeader
                     MonthView(grid: MonthGrid(containing: month, calendar: cal), walks: byDay, notes: Set(notes.map { cal.startOfDay(for: $0.date) }), selected: $day)
                     Divider()
@@ -32,6 +35,7 @@ struct RecordsView: View {
             .background(Theme.ground)
             .navigationTitle("기록")
             .toolbar {
+                NavigationLink { AlbumView() } label: { Label("사진", systemImage: "photo.on.rectangle") }
                 Menu {
                     Button("빠뜨린 산책 적기", systemImage: "figure.walk") { isAddingWalk = true }
                     Button("하루 기록 적기", systemImage: "square.and.pencil") { isAddingNote = true }
@@ -185,6 +189,34 @@ private struct MonthView: View {
     }
 }
 
+/// 오늘과 같은 날의 지난 산책 한 장.
+private struct MemoryRow: View {
+    var walk: Walk
+    var label: String
+
+    var body: some View {
+        HStack(spacing: 16) {
+            ZStack {
+                Theme.pine
+                if let p = walk.sortedPhotos.first {
+                    Color.clear.overlay { StoredPhoto(photo: p, side: 360) }
+                } else {
+                    RouteLine(segments: walk.glyph).stroke(Theme.brass, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)).padding(16)
+                }
+            }
+            .frame(width: 84, height: 84)
+            .clipShape(.rect(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label).font(.headline)
+                Text(walk.memo.isEmpty ? "\(Format.distanceText(walk.distance))를 함께 걸었어요." : walk.memo).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct WalkRow: View {
     var walk: Walk
     var body: some View {
@@ -237,6 +269,7 @@ struct WalkDetailView: View {
                 }
                 let who = dogs.filter { walk.dogIDs.contains($0.id) }.map(\.name)
                 if !who.isEmpty { LabeledContent("함께 간 강아지", value: who.formatted(.list(type: .and))) }
+                if let f = walk.friendDog { LabeledContent("함께 걸은 친구", value: f) }
                 if let m = walk.mood { LabeledContent("기분", value: m) }
                 if let t = walk.temperature { LabeledContent("기온", value: "\(Int(t.rounded()))도") }
                 ForEach(WalkMark.Kind.allCases, id: \.self) { k in
