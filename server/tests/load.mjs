@@ -32,7 +32,7 @@ const errors = {};
 async function hit(fn, id, body) {
   const t = performance.now();
   try {
-    const res = await fetch(`${status.API_URL}/rest/v1/rpc/${fn}`, {
+    const res = await fetch(`${process.env.API_URL ?? status.API_URL}/rest/v1/rpc/${fn}`, {
       method: "POST", body: JSON.stringify(body),
       headers: { apikey: status.PUBLISHABLE_KEY, authorization: `Bearer ${token(id)}`, "content-type": "application/json" },
     });

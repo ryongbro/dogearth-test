@@ -23,7 +23,7 @@ npm start
 npm test
 ```
 
-`npm run load`는 1,000명이 동시에 위치를 나누는 부하 시험입니다. `PEOPLE=3000`처럼 인원을 바꿀 수 있습니다.
+`npm run load`는 1,000명이 동시에 위치를 나누는 부하 시험입니다. `PEOPLE=3000`처럼 인원을 바꿀 수 있습니다. Docker의 포트 연결 프로그램이 부하를 못 견뎌 `ECONNREFUSED`가 나올 수 있습니다. 그때는 `API_URL=http://<supabase_kong_dogearth 컨테이너 IP>:8000`으로 서버에 바로 연결합니다.
 
 ## 실제 서버에 올리기
 
