@@ -1,0 +1,36 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "dogearth",
+  "api": { "enabled": true, "port": 54321, "schemas": ["public"], "extra_search_path": ["public"], "max_rows": 1000 },
+  "db": { "port": 54322, "major_version": 17, "seed": { "enabled": false } },
+  // 쓰지 않는 기능은 켜지 않는다. 특히 실시간 채널은 접속 중 권한이 저장되어 차단이 늦게 적용될 수 있다.
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "storage": { "enabled": false },
+  "analytics": { "enabled": false },
+  "auth": {
+    "enabled": true,
+    "site_url": "dogearth://login",
+    "additional_redirect_urls": [],
+    "jwt_expiry": 3600,
+    "enable_refresh_token_rotation": true,
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    // 애플 로그인만 받는다.
+    "email": { "enabled": false },
+    "sms": { "enabled": false },
+    "external": {
+      "apple": {
+        "enabled": true,
+        // 앱의 번들 ID. 아이폰 앱 로그인에는 secret이 필요 없다.
+        "client_id": "env(APPLE_CLIENT_ID)",
+        "secret": "",
+        "skip_nonce_check": false,
+        "email_optional": true
+      }
+    }
+  },
+  "edge_runtime": { "enabled": true, "policy": "per_worker", "deno_version": 2 },
+  "functions": { "delete-account": { "verify_jwt": false } }
+}
