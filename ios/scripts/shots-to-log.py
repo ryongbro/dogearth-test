@@ -12,6 +12,10 @@ manifest = folder / "manifest.json"
 for test in json.loads(manifest.read_text()) if manifest.exists() else []:
     for a in test["attachments"]:
         name = a["suggestedHumanReadableName"].split("_")[0]
+        if name == "audit":
+            for line in sorted(set((folder / a["exportedFileName"]).read_text().splitlines())):
+                print("AUDIT", line)
+            continue
         out = folder / f"{name}.jpg"
         if not name[:1].isdigit() or subprocess.run(shrink(str(folder / a["exportedFileName"]), str(out)), capture_output=True).returncode:
             continue

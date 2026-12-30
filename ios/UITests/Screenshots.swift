@@ -170,14 +170,19 @@ nonisolated final class Screenshots: XCTestCase {
         let normal = launch()
         XCTAssert(normal.buttons["start-walk"].waitForExistence(timeout: 20))
         sleep(4)
+        var found: [String] = []
         for tab in ["산책", "기록", "강아지", "친구"] {
             normal.tabBars.buttons[tab].tap()
             sleep(3)
             // 지도 속 글자처럼 고칠 수 없는 것도 잡히므로 목록으로 남기고 사람이 고른다.
             try normal.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .textClipped, .dynamicType]) { issue in
-                print("AUDIT \(tab) | \(issue.compactDescription) | \(issue.element?.label ?? "-") | \(issue.element?.frame ?? .zero)")
+                found.append("\(tab) | \(issue.compactDescription) | \(issue.element?.label ?? "-") | \(issue.element?.frame ?? .zero)")
                 return true
             }
         }
+        let list = XCTAttachment(string: found.joined(separator: "\n"))
+        list.name = "audit"
+        list.lifetime = .keepAlways
+        add(list)
     }
 }
