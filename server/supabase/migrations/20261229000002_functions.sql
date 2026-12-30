@@ -23,9 +23,25 @@ begin
   return uid;
 end $$;
 
+create function app.limit_rate(uid uuid, act text, most int, per interval) returns void
+language plpgsql set search_path = '' as $$
+declare used int;
+begin
+  insert into app.rates as r (member_id, action) values (uid, act)
+  on conflict (member_id, action) do update set
+    count = case when r.window_start <= now() - per then 1 else r.count + 1 end,
+    window_start = case when r.window_start <= now() - per then now() else r.window_start end
+  returning count into used;
+  if used > most then
+    perform app.fail('429', 'too_many_requests', '요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.');
+  end if;
+end $$;
+
 create function app.clean_nickname(nickname text) returns text
 language plpgsql set search_path = '' as $$
-declare cleaned text := btrim(coalesce(nickname, ''), E' \t\r\n');
+declare cleaned text := btrim(regexp_replace(coalesce(nickname, ''),
+  -- 제어 문자, 보이지 않는 문자, 글자 방향을 뒤집는 문자를 뺀다. 이모지를 잇는 U+200D는 둔다.
+  U&'[\0001-\001F\007F-\009F\200B\200C\200E\200F\202A-\202E\2060-\2069\FEFF]', '', 'g'));
 begin
   if char_length(cleaned) not between 1 and 20 then
     perform app.fail('400', 'nickname_invalid', '닉네임은 1~20자로 적어 주세요.');
@@ -111,10 +127,10 @@ language sql stable set search_path = '' as $$
       'first_viewed_at', app.iso(g.first_at), 'last_viewed_at', app.iso(g.last_at), 'count', g.n
     ) order by g.last_at desc), '[]')
   from (
-    select l.viewer, l.share_id, l.purpose, (array_agg(l.viewer_nickname order by l.id desc))[1] nickname,
-      min(l.viewed_at) first_at, max(l.viewed_at) last_at, count(*) n
+    select l.viewer, l.share_id, l.purpose, (array_agg(l.viewer_nickname order by l.last_at desc))[1] nickname,
+      min(l.first_at) first_at, max(l.last_at) last_at, sum(l.count) n
     from app.view_log l join app.shares s on s.id = l.share_id
-    where s.owner = uid and l.viewed_at >= since
+    where s.owner = uid and l.last_at >= since
     group by l.viewer, l.share_id, l.purpose
   ) g
 $$;
@@ -167,6 +183,7 @@ language sql set search_path = '' as $$
     end_reason = case when expires_at <= last_signal_at + interval '10 minutes' then 'expired' else 'no_signal' end
   where ended_at is null and least(expires_at, last_signal_at + interval '10 minutes') <= now();
   delete from app.invites where expires_at <= now();
+  delete from app.rates where window_start < now() - interval '1 day';
   delete from app.shares where ended_at < now() - interval '6 months';
   -- 1분마다 한 줄씩 쌓이는 실행 기록
   delete from cron.job_run_details where end_time < now() - interval '7 days';
@@ -219,7 +236,7 @@ create function public.save_dog(p_dog jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare uid uuid := app.require_member(); saved app.dogs;
 begin
-  perform from app.members where id = uid for update;
+  perform from app.members where id = uid for no key update;
   begin
     insert into app.dogs as d (id, member_id, name, breed, coat, outfit, age_months)
     values ((p_dog ->> 'id')::uuid, uid, btrim(p_dog ->> 'name'), p_dog ->> 'breed', p_dog ->> 'coat',
@@ -255,7 +272,7 @@ create function public.set_location_consent(p_agreed boolean, p_location text de
 language plpgsql security definer set search_path = '' as $$
 declare uid uuid := app.require_member();
 begin
-  perform from app.members where id = uid for update;
+  perform from app.members where id = uid for no key update;
   if p_agreed then
     perform app.check_policy('location', p_location);
     perform app.check_policy('location_notice', p_location_notice);
@@ -315,7 +332,8 @@ begin
   if expires is null then
     perform app.fail('400', 'mode_invalid', '초대 종류를 확인해 주세요.');
   end if;
-  perform from app.members where id = uid for update;
+  perform app.limit_rate(uid, 'create_invite', 60, '1 hour');
+  perform from app.members where id = uid for no key update;
   if (select count(*) from app.invites where inviter = uid and expires_at > now()) >= 20 then
     perform app.fail('429', 'invite_limit', '아직 쓰지 않은 초대가 너무 많아요. 지난 초대를 취소해 주세요.');
   end if;
@@ -421,6 +439,7 @@ begin
   if p_reason is null or p_reason not in ('harassment', 'unwanted_tracking', 'impersonation', 'other') then
     perform app.fail('400', 'reason_invalid', '신고 이유를 골라 주세요.');
   end if;
+  perform app.limit_rate(uid, 'report_member', 20, '1 day');
   insert into app.reports (reporter, reported, reported_nickname, reason, detail)
     values (uid, p_member, name, p_reason, left(p_detail, 1000));
   return '{"ok": true}';
@@ -434,19 +453,21 @@ declare
   uid uuid := app.require_member();
   viewers uuid[] := (select array_agg(distinct v) from unnest(p_viewers) v);
   length interval := case p_mode when 'walk' then interval '6 hours' when 'hour' then interval '1 hour' end;
+  friends_found int;
   new_id uuid;
 begin
-  perform from app.members where id = uid for update;
+  perform from app.members where id = uid for no key update;
   if not app.has_location_consent(uid) then
     perform app.fail('403', 'location_consent_required', '위치 공유에 먼저 동의해 주세요.');
   end if;
   if length is null then
     perform app.fail('400', 'mode_invalid', '공유 시간을 골라 주세요.');
   end if;
-  if viewers is null or cardinality(viewers) > 50 or exists (
-    select from unnest(viewers) v
-    where v is null or not exists (select from app.friendships f where f.a = least(uid, v) and f.b = greatest(uid, v))
-  ) then
+  -- 켜는 도중에 친구가 끊기지 않도록 친구 관계를 잡아 둔다.
+  perform from app.friendships f join unnest(viewers) v on f.a = least(uid, v) and f.b = greatest(uid, v)
+    order by f.a, f.b for share of f;
+  get diagnostics friends_found = row_count;
+  if viewers is null or cardinality(viewers) > 50 or friends_found <> cardinality(viewers) then
     perform app.fail('400', 'viewers_invalid', '위치를 볼 친구를 다시 골라 주세요.');
   end if;
   update app.shares set ended_at = now(), end_reason = 'replaced' where owner = uid and ended_at is null;
@@ -459,10 +480,11 @@ create function public.send_signal(p_share uuid, p_position jsonb default null) 
 language plpgsql security definer set search_path = '' as $$
 declare uid uuid := app.require_member(); s app.shares; pos app.positions;
 begin
+  perform app.limit_rate(uid, 'send_signal', 60, '1 minute');
   if p_position is not null and jsonb_typeof(p_position) <> 'null' then
     begin
       pos := (p_share, (p_position -> 'lat')::float8, (p_position -> 'lng')::float8,
-              (p_position -> 'accuracy')::float8, (p_position ->> 'recorded_at')::timestamptz);
+              nullif(p_position -> 'accuracy', 'null')::float8, (p_position ->> 'recorded_at')::timestamptz);
     exception when others then
       pos := null;
     end;
@@ -501,20 +523,25 @@ begin
 end $$;
 
 create function public.friend_locations() returns jsonb
-language sql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := app.require_member(); result jsonb;
+begin
+  perform app.limit_rate(uid, 'friend_locations', 30, '1 minute');
   with seen as materialized (
     select s.id, s.owner, s.expires_at, p.lat, p.lng, p.accuracy, p.recorded_at
-    from app.visible_shares(app.require_member()) s left join app.positions p on p.share_id = s.id
+    from app.visible_shares(uid) s left join app.positions p on p.share_id = s.id
   ), logged as (
-    insert into app.view_log (share_id, viewer, viewer_nickname, purpose)
-    select seen.id, m.id, m.nickname, 'friend_map' from seen join app.members m on m.id = auth.uid() where seen.lat is not null
+    insert into app.view_log as l (share_id, viewer, viewer_nickname, purpose)
+    select seen.id, m.id, m.nickname, 'friend_map' from seen join app.members m on m.id = uid where seen.lat is not null
+    on conflict (share_id, viewer, minute, purpose) do update set count = l.count + 1, last_at = excluded.last_at
   )
   select coalesce(jsonb_agg(jsonb_build_object(
     'friend_id', owner, 'share_id', id, 'expires_at', app.iso(expires_at),
     'position', case when lat is not null then
       jsonb_build_object('lat', lat, 'lng', lng, 'accuracy', accuracy, 'recorded_at', app.iso(recorded_at)) end
-  ) order by owner), '[]') from seen
-$$;
+  ) order by owner), '[]') into result from seen;
+  return result;
+end $$;
 
 create function public.location_views(p_days int default 30) returns jsonb
 language sql security definer set search_path = '' as $$

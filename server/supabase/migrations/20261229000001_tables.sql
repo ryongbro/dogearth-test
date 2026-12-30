@@ -101,7 +101,8 @@ create table app.share_viewers (
 create index on app.share_viewers (viewer);
 
 -- 공유마다 최근 좌표 하나만 둔다. 숨김 중에는 좌표가 비어 있고 숨긴 시각만 남는다.
-create table app.positions (
+-- unlogged라 백업과 변경 기록에 좌표가 남지 않는다. 서버가 멈춰 비워져도 다음 신호에 다시 채워진다.
+create unlogged table app.positions (
   share_id uuid primary key references app.shares (id) on delete cascade,
   lat double precision check (lat between -90 and 90),
   lng double precision check (lng between -180 and 180),
@@ -111,15 +112,27 @@ create table app.positions (
 );
 
 -- 좌표는 남기지 않는다. 본 사람이 탈퇴해도 공유한 사람의 기록은 남도록 닉네임을 함께 적는다.
+-- 지도를 켜 두면 10초마다 열람이 생기므로, 같은 1분 안의 열람은 한 줄에 횟수로 모은다.
 create table app.view_log (
-  id bigint generated always as identity primary key,
   share_id uuid not null references app.shares (id) on delete cascade,
   viewer uuid not null,
-  viewer_nickname text not null,
+  minute timestamptz not null default date_trunc('minute', now()),
   purpose text not null,
-  viewed_at timestamptz not null default now()
+  viewer_nickname text not null,
+  first_at timestamptz not null default now(),
+  last_at timestamptz not null default now(),
+  count int not null default 1,
+  primary key (share_id, viewer, minute, purpose)
 );
-create index on app.view_log (share_id);
+
+-- 지나친 요청을 막기 위한 횟수. 잃어버려도 되는 값이라 가볍게 저장한다.
+create unlogged table app.rates (
+  member_id uuid not null references app.members (id) on delete cascade,
+  action text not null,
+  window_start timestamptz not null default now(),
+  count int not null default 1,
+  primary key (member_id, action)
+);
 
 do $$
 declare t regclass;

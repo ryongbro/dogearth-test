@@ -10,7 +10,7 @@
 - `supabase/functions/delete-account`: 회원 탈퇴와 애플 로그인 연결 끊기.
 - `supabase/config.jsonc`: 애플 로그인만 켜고 실시간 채널, 파일 저장소는 끕니다.
 
-1분마다 도는 `app.sweep()`이 끝난 공유의 좌표, 지난 초대, 6개월 지난 열람 기록을 지웁니다. 이 작업이 늦어도 끝난 공유는 조회 조건에서 바로 빠집니다.
+1분마다 도는 `app.sweep()`이 끝난 공유의 좌표, 지난 초대, 6개월 지난 열람 기록을 지웁니다. 현재 좌표를 두는 표는 백업에서 빠집니다. 이 작업이 늦어도 끝난 공유는 조회 조건에서 바로 빠집니다.
 
 ## 내 컴퓨터에서 시험
 
@@ -22,6 +22,8 @@ export APPLE_CLIENT_ID=com.example.dogearth
 npm start
 npm test
 ```
+
+`npm run load`는 1,000명이 동시에 위치를 나누는 부하 시험입니다. `PEOPLE=3000`처럼 인원을 바꿀 수 있습니다.
 
 ## 실제 서버에 올리기
 

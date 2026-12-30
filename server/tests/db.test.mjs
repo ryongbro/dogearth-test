@@ -80,6 +80,8 @@ describe("가입과 내 정보", () => {
     const id = await member();
     assert.equal((await call(id, "update_nickname", { p_nickname: "콩이네" })).member.nickname, "콩이네");
     await fails(call(id, "update_nickname", { p_nickname: "" }), "nickname_invalid");
+    await fails(call(id, "update_nickname", { p_nickname: "\u200b\u202e\n" }), "nickname_invalid");
+    assert.equal((await call(id, "update_nickname", { p_nickname: "\u202e콩이\u200b네 👨‍👩‍👧" })).member.nickname, "콩이네 👨‍👩‍👧");
   });
 
   test("강아지를 저장하고 고치고 지운다", async () => {
@@ -302,6 +304,35 @@ describe("위치 공유", () => {
     assert.equal(n, 1);
   });
 
+  test("친구 둘이 동시에 서로에게 공유를 켜도 둘 다 켜진다", async () => {
+    const [a, b] = await friends();
+    await agreeLocation(b);
+    for (let i = 0; i < 15; i++) await Promise.all([start(a, [b]), start(b, [a])]);
+    assert.ok((await call(a, "me")).share && (await call(b, "me")).share);
+  });
+
+  test("공유를 켜는 도중에 끊긴 친구는 볼 사람으로 남지 않는다", async () => {
+    const [a, b] = await friends();
+    const c = await member();
+    await befriend(a, c);
+    // 끊기가 아직 저장되기 전에 공유를 켠다.
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      await client.query("delete from app.friendships where $1::uuid in (a, b) and $2::uuid in (a, b)", [a, b]);
+      const starting = start(a, [b, c]).then(() => "켜짐", (e) => e.message);
+      await new Promise((r) => setTimeout(r, 200));
+      await client.query("commit");
+      assert.equal(await starting, "viewers_invalid");
+    } finally {
+      client.release();
+    }
+  });
+
+  test("현재 좌표는 백업과 변경 기록에 남지 않는 표에 둔다", async () => {
+    assert.deepEqual(await sql("select relpersistence p from pg_class where oid = 'app.positions'::regclass"), [{ p: "u" }]);
+  });
+
   test("끄면 바로 안 보이고 좌표가 지워진다", async () => {
     const [a, b] = await friends();
     const s = await start(a, [b]);
@@ -368,6 +399,15 @@ describe("위치 공유", () => {
     }
   });
 
+  test("정확도는 null이거나 없어도 된다", async () => {
+    const [a, b] = await friends();
+    const s = await start(a, [b]);
+    await signal(a, s, spot({ accuracy: null }));
+    assert.equal((await see(b))[0].position.accuracy, null);
+    await signal(a, s, spot({ lat: 1, accuracy: undefined }));
+    assert.equal((await see(b))[0].position.lat, 1);
+  });
+
   test("남의 공유에 좌표를 보낼 수 없다", async () => {
     const [a, b] = await friends();
     const s = await start(a, [b]);
@@ -429,6 +469,21 @@ describe("열람 기록", () => {
     assert.ok(!cols.some(({ c }) => /lat|lng/.test(c)));
   });
 
+  test("같은 1분 안의 열람은 한 줄에 횟수로 모은다", async () => {
+    const [a, b] = await friends();
+    const s = await start(a, [b]);
+    await signal(a, s, spot());
+    for (let i = 0; i < 5; i++) await see(b);
+    await sql("update app.view_log set minute = minute - interval '5 minutes', first_at = first_at - interval '5 minutes', last_at = last_at - interval '5 minutes' where share_id = $1", [s.id]);
+    for (let i = 0; i < 5; i++) await see(b);
+    const [{ n, total }] = await sql("select count(*)::int n, sum(count)::int total from app.view_log where share_id = $1", [s.id]);
+    assert.equal(total, 10);
+    assert.ok(n >= 2 && n <= 4, "시험 도중 분이 바뀌면 한 줄씩 늘 수 있음");
+    const [v] = await views(a);
+    assert.equal(v.count, 10);
+    assert.ok(new Date(v.last_viewed_at) - new Date(v.first_viewed_at) >= 299000);
+  });
+
   test("본 사람이 탈퇴해도 내 열람 기록은 남는다", async () => {
     const [a, b] = await friends();
     await signal(a, await start(a, [b]), spot());
@@ -454,6 +509,51 @@ describe("열람 기록", () => {
     const p = await call(a, "current_policies");
     await fails(call(a, "set_location_consent", { p_agreed: true, p_location: p.location }), "consent_required");
     await fails(call(a, "set_location_consent", { p_agreed: true, p_location: p.location, p_location_notice: "옛" }), "policy_outdated");
+  });
+});
+
+describe("요청 속도 제한", () => {
+  const flood = async (n, run) => {
+    for (let i = 0; i < n; i++) await run();
+  };
+
+  test("친구 위치는 1분에 30번까지 볼 수 있고, 시간이 지나면 풀린다", async () => {
+    const [a, b] = await friends();
+    await signal(a, await start(a, [b]), spot());
+    await flood(30, () => see(b));
+    await fails(see(b), "too_many_requests");
+    assert.equal((await views(a))[0].count, 30, "막힌 요청은 좌표도 기록도 없음");
+    assert.deepEqual(await see(a), [], "다른 사람에게는 영향이 없음");
+    await sql("update app.rates set window_start = now() - interval '1 minute' where member_id = $1", [b]);
+    assert.equal((await see(b)).length, 1);
+  });
+
+  test("위치 신호는 1분에 60번까지다", async () => {
+    const [a, b] = await friends();
+    const s = await start(a, [b]);
+    await flood(60, () => signal(a, s, null));
+    await fails(signal(a, s, null), "too_many_requests");
+    await call(a, "stop_share");
+  });
+
+  test("초대는 1시간에 60개, 신고는 하루에 20건까지다", async () => {
+    const [a, b] = await friends();
+    await flood(59, async () => {
+      await call(a, "create_invite", { p_kind: "qr" });
+      await call(a, "cancel_invites");
+    });
+    await fails(call(a, "create_invite", { p_kind: "qr" }), "too_many_requests");
+    const report = () => call(a, "report_member", { p_member: b, p_reason: "other" });
+    await flood(20, report);
+    await fails(report(), "too_many_requests");
+  });
+
+  test("지난 속도 기록은 정리 작업이 지운다", async () => {
+    const a = await member();
+    await see(a);
+    await sql("update app.rates set window_start = now() - interval '2 days' where member_id = $1", [a]);
+    await sql("select app.sweep()");
+    assert.deepEqual(await sql("select 1 from app.rates where member_id = $1", [a]), []);
   });
 });
 
