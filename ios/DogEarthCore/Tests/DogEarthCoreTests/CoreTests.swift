@@ -40,6 +40,16 @@ func near(_ a: Double, _ b: Double, _ tol: Double) -> Bool { abs(a - b) <= tol }
         #expect(s.elapsed(at: t0 + 700) == 60)
     }
 
+    @Test func forgottenWalkCanEndWhereItStopped() {
+        let moving = (0...10).map { WalkEvent.point(pt(Double($0) * 10, east: Double($0) * 12)) }
+        let still = (1...300).map { WalkEvent.point(pt(100 + Double($0) * 10, east: $0 % 2 == 0 ? 120 : 122, acc: 8)) }
+        let s = walk(moving + still + [.paused(at: t0 + 3500)])
+        #expect(s.lastMovedAt == t0 + 100)
+        var ended = s
+        ended.apply(.ended(at: s.lastMovedAt!))
+        #expect(ended.elapsed(at: t0 + 9999) == 100 && near(ended.distance, 120, 1))
+    }
+
     @Test func standingStillDoesNotDrift() {
         let s = walk((0..<200).map { .point(pt(Double($0) * 5, east: $0 % 2 == 0 ? 0 : 3, acc: 8)) })
         #expect(s.distance == 0)

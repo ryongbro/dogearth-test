@@ -120,8 +120,8 @@ import Observation
     private func photoURL(_ id: UUID) -> URL { photoFolder.appendingPathComponent("\(id.uuidString).jpg") }
 
     /// 산책을 끝낸 상태를 돌려준다. 보관함에 저장한 뒤 `discard`를 불러야 기록 파일이 지워진다.
-    func finish() -> WalkState? {
-        record(.ended(at: .now))
+    func finish(at end: Date = .now) -> WalkState? {
+        record(.ended(at: end))
         let done = state
         state = nil
         manager.stopUpdatingLocation()

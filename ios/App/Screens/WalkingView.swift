@@ -160,6 +160,10 @@ struct WalkingView: View {
         .background(alignment: .bottom) { Theme.surface.frame(height: 60).offset(y: 50) }
         .confirmationDialog("산책을 끝낼까요?", isPresented: $isConfirmingEnd, titleVisibility: .visible) {
             Button("산책 끝내기") { app.endWalk() }
+            // 집에 와서 끝내기를 잊었을 때.
+            if let moved = s.lastMovedAt, Date.now.timeIntervalSince(moved) > 10 * 60 {
+                Button("\(moved.formatted(date: .omitted, time: .shortened))까지만 저장하고 끝내기") { app.endWalk(at: moved) }
+            }
             if s.elapsed(at: .now) < 60, s.distance < 30 { Button("남기지 않고 끝내기", role: .destructive) { app.cancelWalk() } }
             Button("계속 걷기", role: .cancel) {}
         }

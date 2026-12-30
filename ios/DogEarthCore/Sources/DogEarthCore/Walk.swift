@@ -99,6 +99,9 @@ public struct WalkState: Hashable, Sendable {
     public var isEnded: Bool { endedAt != nil }
     public var route: [[Coordinate]] { segments.map { $0.map(\.coordinate) } }
 
+    /// 마지막으로 자리를 옮긴 때. 제자리에서 떨리는 위치는 세지 않는다.
+    public var lastMovedAt: Date? { segments.last?.last?.at }
+
     /// 멈춘 시간을 뺀 산책 시간. 시각으로만 계산하므로 앱이 다시 켜져도 이어진다.
     public func elapsed(at now: Date) -> TimeInterval {
         max(0, (endedAt ?? pausedAt ?? now).timeIntervalSince(startedAt) - pausedSeconds)

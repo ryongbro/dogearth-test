@@ -25,6 +25,8 @@ import SwiftUI
     var notice: String?
     @ObservationIgnored private(set) var lastVisit: Date?
 
+    @ObservationIgnored private var endReminderFrom = Date.distantPast
+
     private var context: ModelContext { container.mainContext }
 
     init(container: ModelContainer, preferences: Preferences? = nil, sharing: SharingStore? = nil, recorder: WalkRecorder? = nil) {
@@ -38,7 +40,10 @@ import SwiftUI
         lastVisit = UserDefaults.standard.object(forKey: "lastVisit") as? Date
         sharing.homeZone = { preferences.homeZone }
         sharing.onShareChange = { [recorder] in recorder.isSharing = $0 }
-        recorder.onPoint = { sharing.walkMoved($0) }
+        recorder.onPoint = { [weak self] in
+            sharing.walkMoved($0)
+            self?.postponeEndReminder()
+        }
         reminders.onAnswer = { [weak self] in self?.answer($0) }
         if let u = recorder.unfinished() {
             if u.isEnded { save(u) } else { unfinished = u }
@@ -65,7 +70,9 @@ import SwiftUI
         if recorder.authorization == .notDetermined { recorder.requestPermission() }
         do { try recorder.start(dogs: walkingDogs) } catch {
             notice = "산책 기록 파일을 만들지 못했어요. 아이폰 저장 공간을 확인해 주세요."
+            return
         }
+        postponeEndReminder()
     }
 
     /// 알림이나 시리로 시작할 때. 강아지를 아직 소개하지 않았거나 이별한 강아지뿐이면 시작하지 않는다.
@@ -75,8 +82,22 @@ import SwiftUI
         startWalk()
     }
 
-    func endWalk() {
-        guard let done = recorder.finish() else { return }
+    /// 걷는 동안 계속 부르므로 1분에 한 번만 다시 맞춘다.
+    private func postponeEndReminder() {
+        let moved = recorder.state?.lastMovedAt ?? recorder.state?.startedAt ?? .now
+        guard moved.timeIntervalSince(endReminderFrom) > 60 else { return }
+        endReminderFrom = moved
+        reminders.remindToEnd(dogName: walkingDogs.first?.name ?? "강아지")
+    }
+
+    private func stopEndReminder() {
+        endReminderFrom = .distantPast
+        reminders.cancelRemindToEnd()
+    }
+
+    func endWalk(at end: Date = .now) {
+        guard let done = recorder.finish(at: end) else { return }
+        stopEndReminder()
         Task { await sharing.walkEnded() }
         finished = save(done)
     }
@@ -84,6 +105,7 @@ import SwiftUI
     /// 잘못 눌러 시작한 산책은 남기지 않는다.
     func cancelWalk() {
         guard recorder.finish() != nil else { return }
+        stopEndReminder()
         recorder.discard()
         Task { await sharing.walkEnded() }
     }
@@ -110,6 +132,7 @@ import SwiftUI
     func settleUnfinished(keep: Bool) {
         guard let u = unfinished else { return }
         unfinished = nil
+        stopEndReminder()
         if keep { finished = save(recorder.closeUnfinished(u)) } else { recorder.discard() }
     }
 
