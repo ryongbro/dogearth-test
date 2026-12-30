@@ -14,6 +14,7 @@ struct RecordsView: View {
     @State private var isAddingWalk = false
     @State private var isAddingNote = false
     @State private var canUndoDelete = false
+    @State private var showPoster = false
 
     private let cal = Calendar.current
 
@@ -61,7 +62,11 @@ struct RecordsView: View {
             }
             Text(days == 0 ? "이 달의 길은 아직 비어 있어요." : "\(days)일 함께 걸었어요. 모두 \(Format.distanceText(mine.reduce(0) { $0 + $1.distance }))예요.")
                 .font(.subheadline).foregroundStyle(Theme.muted)
+            if mine.contains(where: \.hasRoute) {
+                Button("한 장으로 모아 보기") { showPoster = true }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.trail).frame(minHeight: 44)
+            }
         }
+        .sheet(isPresented: $showPoster) { MonthPosterView(month: month, walks: mine) }
     }
 
     private func move(_ n: Int) {
