@@ -32,10 +32,14 @@ extension AppModel {
         let walks = fetch(FetchDescriptor<Walk>(sortBy: [SortDescriptor(\.startedAt, order: .reverse)])), notes = fetch(FetchDescriptor<CareNote>())
         let mine = walks.filter { $0.dogIDs.contains(dog.id) }, cal = Calendar.current
         let sameDay = mine.first.map { last in mine.prefix { cal.isDate($0.startedAt, inSameDayAs: last.startedAt) } } ?? []
-        let isRestDay = notes.contains { $0.kind == .rest && cal.isDateInToday($0.date) }
+        let restDay = notes.filter { $0.kind == .rest }.map(\.date).max()
+        // 앱 없이 다녀온 산책도 다녀온 것으로 인사한다. 거리는 모르므로 말하지 않는다.
+        let unrecorded = notes.filter { $0.kind == .walkedWithoutApp }.map(\.date).max()
+        let last = [mine.first?.endedAt, unrecorded].compactMap { $0 }.max()
+        let isRecorded = last.map { l in mine.first.map { cal.isDate($0.startedAt, inSameDayAs: l) } ?? false } ?? false
         return (
-            WidgetDog(name: dog.name, ownerCall: preferences.ownerCall, birthday: dog.isBirthdayEstimated ? nil : dog.birthday, lastWalkEndedAt: mine.first?.endedAt,
-                      lastWalkDistance: sameDay.reduce(0) { $0 + $1.distance }, isResting: dog.restingSince != nil || isRestDay, isFarewell: dog.farewellAt != nil,
+            WidgetDog(name: dog.name, ownerCall: preferences.ownerCall, birthday: dog.isBirthdayEstimated ? nil : dog.birthday, lastWalkEndedAt: last,
+                      lastWalkDistance: isRecorded ? sameDay.reduce(0) { $0 + $1.distance } : 0, isResting: dog.restingSince != nil, restDay: restDay, isFarewell: dog.farewellAt != nil,
                       trail: mine.first(where: \.hasRoute)?.glyph ?? []),
             dog.look(walks: walks, notes: notes)
         )

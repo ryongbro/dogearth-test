@@ -9,6 +9,8 @@ nonisolated struct WidgetDog: Codable, Hashable, Sendable {
     var lastWalkEndedAt: Date?
     var lastWalkDistance: Double
     var isResting: Bool
+    /// 하루만 쉬기로 한 날.
+    var restDay: Date?
     var isFarewell: Bool
     /// 가장 최근에 걸은 길의 모양. 0...1로 줄인 그림이라 장소를 알 수 없다.
     var trail: [[RouteShape.Point]]
@@ -34,13 +36,15 @@ nonisolated struct WidgetDog: Codable, Hashable, Sendable {
         c.isBirthday = birthday.map { DDay.days(until: DDay.nextYearly($0, after: now, calendar: calendar), from: now, calendar: calendar) == 0 } ?? false
         c.lastWalkEndedAt = lastWalkEndedAt
         c.distanceToday = lastWalkDistance
-        c.isResting = isResting
+        c.isResting = rests(at: now, calendar)
         c.isFarewell = isFarewell
         return Greeting(c, now: now, calendar: calendar)
     }
 
+    private func rests(at now: Date, _ calendar: Calendar) -> Bool { isResting || (restDay.map { calendar.isDate($0, inSameDayAs: now) } ?? false) }
+
     func isLying(at now: Date, calendar: Calendar) -> Bool {
         let hour = calendar.component(.hour, from: now)
-        return isFarewell || isResting || hour >= 22 || hour < 6 || (lastWalkEndedAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false)
+        return isFarewell || rests(at: now, calendar) || hour >= 22 || hour < 6 || (lastWalkEndedAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false)
     }
 }

@@ -118,7 +118,9 @@ import SwiftUI
             return old
         }
         let count = (try? context.fetchCount(FetchDescriptor<Walk>())) ?? 0
-        let walk = Walk(s, number: count + 1, weather: weather.now)
+        // 한참 전에 끝난 산책을 뒤늦게 저장할 때는 지금 날씨를 붙이지 않는다.
+        let isRecent = Date.now.timeIntervalSince(s.endedAt ?? s.lastEventAt) < 3600
+        let walk = Walk(s, number: count + 1, weather: isRecent ? weather.now : nil)
         context.insert(walk)
         for m in s.marks {
             if let data = recorder.photoData(m) { context.insert(Photo(data: data, takenAt: m.at, walk: walk)) }
