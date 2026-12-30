@@ -102,6 +102,7 @@ struct DogEditor: View {
         }
         .onChange(of: breedID) { if coatIndex >= breed.coats.count { coatIndex = 0 } }
         .onAppear(perform: load)
+        .noticeAlert(app)
     }
 
     private func load() {
@@ -138,6 +139,9 @@ struct DogEditor: View {
             context.insert(new)
             app.preferences.ownerCall = ownerCall
         }
-        if app.commit() { dismiss() }
+        if app.commit() {
+            Task { await app.shareDogs() }
+            dismiss()
+        }
     }
 }

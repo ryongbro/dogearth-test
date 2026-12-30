@@ -122,6 +122,7 @@ struct RecordsView: View {
         .task {
             try? await Task.sleep(for: .seconds(8))
             app.commit()
+            app.planReminders()
             canUndoDelete = false
         }
     }
@@ -315,6 +316,7 @@ struct ManualWalkView: View {
                 }
             }
         }
+        .noticeAlert(app)
         .presentationDetents([.medium])
     }
 
@@ -376,6 +378,7 @@ struct NoteEditor: View {
             }
             .onAppear { dogID = app.walkingDogs.first?.id }
         }
+        .noticeAlert(app)
         .presentationDetents([.medium, .large])
     }
 }

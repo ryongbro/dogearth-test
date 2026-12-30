@@ -278,6 +278,7 @@ private struct CareSection: View {
                 Button("잘못 눌렀어요") {
                     dog.farewellAt = nil
                     app.commit()
+                    Task { await app.shareDogs() }
                     app.planReminders()
                 }
                 .font(.footnote).frame(minHeight: 44)
@@ -288,6 +289,7 @@ private struct CareSection: View {
             Button("네, 기록을 간직할게요") {
                 dog.farewellAt = .now
                 app.commit()
+                Task { await app.shareDogs() }
                 app.planReminders()
             }
             Button("아니요", role: .cancel) {}

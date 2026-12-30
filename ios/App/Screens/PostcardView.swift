@@ -129,6 +129,7 @@ struct PostcardView: View {
                 Button("괜찮아요", role: .cancel) { dismiss() }
             } message: { Text("하루 한 번만, 밤에는 쉬어요. 시간은 설정에서 바꿀 수 있어요.") }
         }
+        .noticeAlert(app)
         .interactiveDismissDisabled(isFresh)
     }
 

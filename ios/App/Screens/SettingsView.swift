@@ -9,6 +9,7 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @State private var isSettingHome = false
     @State private var exported: URL?
+    @State private var isExporting = false
     @State private var remindersDenied = false
 
     var body: some View {
@@ -47,7 +48,7 @@ struct SettingsView: View {
                     }
                 } header: { Text("집 근처 감추기") } footer: { Text("위치를 공유할 때 집 근처의 좌표를 보내지 않아요. 집 위치는 이 아이폰에만 저장돼요.") }
                 Section {
-                    if let exported { ShareLink("내보낸 파일 보내기", item: exported) } else { Button("모든 기록 내보내기") { exported = app.exportAll() } }
+                    if let exported { ShareLink("내보낸 파일 보내기", item: exported) } else { Button(isExporting ? "모으는 중" : "모든 기록 내보내기") { export() }.disabled(isExporting) }
                 } footer: { Text("강아지, 산책, 하루 기록과 사진을 파일 하나로 모아요.") }
                 if app.sharing.phase == .ready { AccountSection() }
                 Section {
@@ -63,6 +64,18 @@ struct SettingsView: View {
             .navigationTitle("설정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } } }
+        }
+        .noticeAlert(app)
+        .sharingAlert(app.sharing)
+    }
+
+    private func export() {
+        isExporting = true
+        Task {
+            // 사진이 많으면 몇 초 걸린다. 단추가 바뀐 뒤에 시작한다.
+            try? await Task.sleep(for: .seconds(0.1))
+            exported = app.exportAll()
+            isExporting = false
         }
     }
 
@@ -104,10 +117,23 @@ private struct AccountSection: View {
     @State private var isDeleting = false
     @State private var blocked: [BlockedMember] = []
     @State private var data: URL?
+    @State private var isRenaming = false
+    @State private var nickname = ""
 
     var body: some View {
         Section {
-            LabeledContent("친구에게 보이는 이름", value: app.sharing.me?.member?.nickname ?? "")
+            Button {
+                nickname = app.sharing.me?.member?.nickname ?? ""
+                isRenaming = true
+            } label: { LabeledContent("친구에게 보이는 이름", value: app.sharing.me?.member?.nickname ?? "").foregroundStyle(Theme.ink) }
+            .alert("친구에게 보이는 이름", isPresented: $isRenaming) {
+                TextField("위스키네", text: $nickname)
+                Button("취소", role: .cancel) {}
+                Button("바꾸기") {
+                    let new = nickname.trimmingCharacters(in: .whitespaces)
+                    if (1...20).contains(new.count) { Task { await app.sharing.rename(new) } }
+                }
+            } message: { Text("20자까지 쓸 수 있어요.") }
             if app.sharing.me?.locationConsent == true { Button("위치 공유 동의 거두기") { Task { _ = await app.sharing.giveLocationConsent(false) } } }
             ForEach(blocked) { b in
                 HStack {
@@ -167,6 +193,7 @@ private struct DeleteAccountView: View {
             }
         }
         .padding(24)
+        .sharingAlert(app.sharing)
         .presentationDetents([.medium, .large])
     }
 }

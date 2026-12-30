@@ -3,6 +3,12 @@ import SwiftData
 import SwiftUI
 
 extension View {
+    func noticeAlert(_ app: AppModel) -> some View {
+        alert("알려 드려요", isPresented: .init(get: { app.notice != nil }, set: { if !$0 { app.notice = nil } })) {
+            Button("확인") {}
+        } message: { Text(app.notice ?? "") }
+    }
+
     /// 시트가 떠 있으면 뒤 화면의 알림창은 보이지 않으므로, 서버를 부르는 시트마다 붙인다.
     func sharingAlert(_ sharing: SharingStore) -> some View {
         alert("연결하지 못했어요", isPresented: .init(get: { sharing.error != nil }, set: { if !$0 { sharing.error = nil } })) {
@@ -49,9 +55,7 @@ struct RootView: View {
         } message: { s in
             Text("\(s.startedAt.formatted(date: .abbreviated, time: .shortened))에 시작해 \(Format.distanceText(s.distance)) 걸었어요.")
         }
-        .alert("알려 드려요", isPresented: .init(get: { app.notice != nil }, set: { if !$0 { app.notice = nil } })) {
-            Button("확인") {}
-        } message: { Text(app.notice ?? "") }
+        .noticeAlert(app)
         .sharingAlert(sharing)
     }
 }

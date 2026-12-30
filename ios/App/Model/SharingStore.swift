@@ -7,7 +7,8 @@ import Security
 
 /// 친구와 위치 공유의 현재 상태. 서버 주소가 없으면 `isAvailable`이 거짓이고 화면은 준비 중이라고 알린다.
 @Observable final class SharingStore {
-    enum Phase: Hashable { case unavailable, signedOut, needsRegistration, ready }
+    /// `connecting`과 `offline`은 로그인은 되어 있지만 아직 서버에 닿지 못한 때다.
+    enum Phase: Hashable { case unavailable, signedOut, connecting, offline, needsRegistration, ready }
 
     private(set) var phase: Phase
     private(set) var me: Me?
@@ -28,7 +29,7 @@ import Security
 
     init(service: (any SharingService)? = SharingStore.configuredService()) {
         self.service = service
-        phase = service == nil ? .unavailable : .signedOut
+        phase = service == nil ? .unavailable : TokenVault.load() == nil ? .signedOut : .connecting
     }
 
     static func configuredService() -> (any SharingService)? {
@@ -49,7 +50,8 @@ import Security
             apply(try await service.me())
             if phase == .ready { friends = try await service.friends() }
         } catch let e as SharingError {
-            if e == .unauthorized { phase = .signedOut } else { error = e }
+            // 앱을 열 때마다 부르므로 연결이 없다고 알림창을 띄우지 않는다.
+            if e == .unauthorized { phase = .signedOut } else if phase != .ready { phase = .offline }
         } catch {}
     }
 
@@ -70,7 +72,10 @@ import Security
                 error = .unexpected
                 return
             }
-            if await attempt({ try await service.signIn(appleIDToken: token, nonce: self.nonce) }) { await load() }
+            if await attempt({ try await service.signIn(appleIDToken: token, nonce: self.nonce) }) {
+                phase = .connecting
+                await load()
+            }
         }
     }
 
@@ -82,6 +87,19 @@ import Security
             for d in dogs { try await service.saveDog(d) }
         }
     }
+
+    /// 강아지 정보를 고치거나 달이 바뀌면 친구가 보는 정보도 맞춘다. 실패하면 다음에 앱을 열 때 다시 맞춘다.
+    func syncDogs(_ dogs: [PublicDog]) async {
+        guard let service, phase == .ready, let known = me?.dogs, known != dogs else { return }
+        do {
+            for d in dogs where !known.contains(d) { try await service.saveDog(d) }
+            for d in known where !dogs.contains(where: { $0.id == d.id }) { try await service.deleteDog(d.id) }
+            me?.dogs = dogs
+        } catch {}
+    }
+
+    /// 서버가 다듬은 이름을 그대로 보여 준다.
+    func rename(_ nickname: String) async { await attempt { if let service = self.service { self.apply(try await service.updateNickname(nickname)) } } }
 
     private func apply(_ me: Me) {
         self.me = me

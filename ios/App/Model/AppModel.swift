@@ -150,6 +150,12 @@ import SwiftUI
         planReminders()
         if let l = await recorder.currentLocation() { await weather.refresh(at: l) }
         await sharing.load()
+        await shareDogs()
+    }
+
+    /// 친구에게는 지금 함께 사는 강아지만 보인다.
+    func shareDogs() async {
+        await sharing.syncDogs(fetch(FetchDescriptor<Dog>(sortBy: [SortDescriptor(\.createdAt)])).filter { $0.farewellAt == nil }.map(\.shared))
     }
 
     // MARK: 저장소

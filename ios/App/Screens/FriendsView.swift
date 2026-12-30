@@ -11,6 +11,7 @@ struct FriendsView: View {
     @State private var showInvite = false
     @State private var showScanner = false
     @State private var showViews = false
+    @State private var scanned: String?
 
     var body: some View {
         @Bindable var sharing = app.sharing
@@ -18,7 +19,9 @@ struct FriendsView: View {
             Group {
                 switch app.sharing.phase {
                 case .unavailable: Pitch(title: "친구 기능은 준비 중이에요", showsLogin: false)
-                case .signedOut: Pitch(title: "아는 사람과만 만나요", showsLogin: true)
+                case .signedOut: Pitch(title: app.sharing.pendingInvite == nil ? "아는 사람과만 만나요" : "초대를 받았어요. 로그인하면 이어서 볼 수 있어요.", showsLogin: true)
+                case .connecting: ProgressView("친구를 불러오고 있어요").frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .offline: offline
                 case .needsRegistration: RegisterView()
                 case .ready: list
                 }
@@ -27,6 +30,16 @@ struct FriendsView: View {
             .navigationTitle("친구")
         }
         .sheet(item: .init(get: { app.sharing.phase == .ready ? sharing.pendingInvite.map(InviteToken.init) : nil }, set: { sharing.pendingInvite = $0?.id })) { AcceptInviteView(token: $0.id).sharingAlert(app.sharing) }
+    }
+
+    private var offline: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            EmptyNote(title: "지금은 연결할 수 없어요", text: "인터넷 연결을 확인해 주세요. 산책 기록은 연결이 없어도 그대로 쓸 수 있어요.")
+            Button("다시 연결하기") { Task { await app.sharing.load() } }.buttonStyle(.quiet)
+            Spacer()
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var list: some View {
@@ -50,7 +63,11 @@ struct FriendsView: View {
         .refreshable { await app.sharing.reloadFriends() }
         .task { await app.sharing.reloadFriends() }
         .sheet(isPresented: $showInvite) { InviteView() }
-        .sheet(isPresented: $showScanner) { ScannerView { app.sharing.pendingInvite = $0 } }
+        // 읽기 화면이 다 내려간 뒤에 초대 화면을 올려야 겹치지 않는다.
+        .sheet(isPresented: $showScanner, onDismiss: {
+            app.sharing.pendingInvite = scanned
+            scanned = nil
+        }) { ScannerView { scanned = $0 } }
         .sheet(isPresented: $showViews) { ViewersView() }
     }
 }
@@ -362,6 +379,7 @@ private struct ViewersView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } } }
             .task { views = await app.sharing.value { try await $0.locationViews(days: 30) } ?? [] }
         }
+        .sharingAlert(app.sharing)
     }
 }
 
@@ -375,10 +393,11 @@ struct ShareLocationView: View {
 
     var body: some View {
         let sharing = app.sharing
+        let isOffline = sharing.phase == .offline || sharing.phase == .connecting
         NavigationStack {
             Group {
                 if sharing.phase != .ready {
-                    EmptyNote(title: sharing.phase == .unavailable ? "친구 기능은 준비 중이에요" : "먼저 친구를 맺어 주세요", text: sharing.phase == .unavailable ? "서버가 열리면 고른 친구에게만 위치를 보여 줄 수 있어요." : "친구 탭에서 로그인하고 친구를 맺으면 위치를 보여 줄 수 있어요.").padding(20)
+                    EmptyNote(title: sharing.phase == .unavailable ? "친구 기능은 준비 중이에요" : isOffline ? "지금은 연결할 수 없어요" : "먼저 친구를 맺어 주세요", text: sharing.phase == .unavailable ? "서버가 열리면 고른 친구에게만 위치를 보여 줄 수 있어요." : isOffline ? "인터넷 연결을 확인해 주세요. 산책은 그대로 기록되고 있어요." : "친구 탭에서 로그인하고 친구를 맺으면 위치를 보여 줄 수 있어요.").padding(20)
                     Spacer()
                 } else if let s = sharing.share {
                     active(s)
