@@ -13,6 +13,24 @@ import FoundationNetworking
         return Greeting(c, now: at ?? noon, calendar: utc)
     }
 
+    @Test func snowComesBeforeColdUnlessTooCold() {
+        func hello(_ t: Double) -> String {
+            let w = WeatherSnapshot(temperature: t, apparentTemperature: t, humidity: 0.5, windSpeed: 2, rainChance: 0.9, isRaining: false, isSnowing: true, uvIndex: 1, isDaylight: true)
+            return greet {
+                $0.weather = w
+                $0.suitability = Suitability(w, breed: .find("beagle"), months: 40)
+            }.hello
+        }
+        #expect(hello(-1) == "밖이 하얘졌어요.")
+        #expect(hello(-15).contains("너무 추워요"))
+    }
+
+    @Test func staysQuietAfterFarewell() {
+        let g = greet("아빠") { $0.isFarewell = true; $0.isBirthday = true; $0.isFirstDay = true }
+        #expect(g.hello == "위스키와 걸은 길, 여기 그대로 있어요." && !g.next.contains("갈까요"))
+        #expect(greet { $0.walkedWithoutApp = true }.next == "이제 같이 쉬어요.")
+    }
+
     @Test func speaksWithoutWeather() {
         #expect(greet("아빠").hello == "아빠, 왔어요?" && greet("아빠").next == "오늘은 어떤 길로 갈까요?")
         #expect(greet(" ").hello == "왔어요?")

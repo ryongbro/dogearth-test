@@ -132,5 +132,16 @@ nonisolated final class Screenshots: XCTestCase {
         rainy.buttons["설정"].tap()
         sleep(3)
         shoot("33-settings")
+        rainy.terminate()
+        let snowy = launch("-snow")
+        XCTAssert(snowy.buttons["설정"].waitForExistence(timeout: 20))
+        sleep(10)
+        shoot("34-snow")
+        snowy.terminate()
+        let quiet = launch("-farewell")
+        XCTAssert(quiet.buttons["함께한 날 보기"].waitForExistence(timeout: 20))
+        XCTAssertFalse(quiet.buttons["산책 시작"].exists)
+        sleep(6)
+        shoot("35-farewell")
     }
 }

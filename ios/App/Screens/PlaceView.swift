@@ -27,7 +27,7 @@ struct PlaceView: View {
             ZStack(alignment: .topLeading) {
                 PlaceScene(date: t.date, weather: app.weather.now, trails: walks.prefix(12).filter(\.hasRoute).prefix(6).map(\.glyph)) {
                     if let dog {
-                        DogFigure(look: dog.look(walks: walks, notes: notes, now: t.date), move: move(dog, now: t.date), mood: hasSettled ? .calm : .greet)
+                        DogFigure(look: dog.look(walks: walks, notes: notes, now: t.date), move: move(dog, now: t.date), mood: hasSettled || dog.farewellAt != nil ? .calm : .greet)
                     }
                 }
                 VStack(alignment: .leading, spacing: 0) {
@@ -69,30 +69,45 @@ struct PlaceView: View {
     }
 
     private func footer(_ sky: PlaceSky) -> some View {
-        HStack(spacing: 12) {
-            Button("산책 시작") { app.startWalk() }
-                .buttonStyle(.lead)
-                .accessibilityIdentifier("start-walk")
-            Menu {
-                if dogs.filter({ $0.farewellAt == nil }).count > 1 {
-                    Section("함께 갈 강아지") {
-                        ForEach(dogs.filter { $0.farewellAt == nil }) { d in
-                            Toggle(d.name, isOn: .init(get: { app.walkingDogs.contains { $0.id == d.id } }, set: { on in choose(d, on) }))
-                        }
+        let living = dogs.filter { $0.farewellAt == nil }
+        return HStack(spacing: 12) {
+            if living.isEmpty {
+                Button("함께한 날 보기") { app.tab = .records }.buttonStyle(.lead)
+            } else {
+                Button("산책 시작") { app.startWalk() }
+                    .buttonStyle(.lead)
+                    .accessibilityIdentifier("start-walk")
+                more(living, sky)
+            }
+        }
+    }
+
+    private func more(_ living: [Dog], _ sky: PlaceSky) -> some View {
+        Menu {
+            if living.count > 1 {
+                Section("함께 갈 강아지") {
+                    ForEach(living) { d in
+                        Toggle(d.name, isOn: .init(get: { app.walkingDogs.contains { $0.id == d.id } }, set: { on in choose(d, on) }))
                     }
                 }
-                Button("이거 먹어도 돼요?", systemImage: "fork.knife") { showFood = true }
-                Button("오늘은 쉬어 갈래요") { app.noteToday(.rest) }
-                Button("기록 없이 다녀왔어요") { app.noteToday(.walkedWithoutApp) }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Theme.ivory)
-                    .frame(width: 60, height: 60)
-                    .background(sky.isDark ? Theme.ivory.opacity(0.2) : Theme.pine.opacity(0.75), in: .circle)
             }
-            .accessibilityLabel("다른 선택")
+            Button("이거 먹어도 돼요?", systemImage: "fork.knife") { showFood = true }
+            // 다시 누르면 되돌린다.
+            Toggle("오늘은 쉬어 갈래요", isOn: today(.rest))
+            Toggle("기록 없이 다녀왔어요", isOn: today(.walkedWithoutApp))
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Theme.ivory)
+                .frame(width: 60, height: 60)
+                .background(sky.isDark ? Theme.ivory.opacity(0.2) : Theme.pine.opacity(0.75), in: .circle)
         }
+        .accessibilityLabel("다른 선택")
+    }
+
+    private func isNoted(_ kind: CareNote.Kind, _ now: Date = .now) -> Bool { notes.contains { $0.kind == kind && Calendar.current.isDate($0.date, inSameDayAs: now) } }
+    private func today(_ kind: CareNote.Kind) -> Binding<Bool> {
+        .init(get: { isNoted(kind) }, set: { if $0 { app.noteToday(kind) } else { app.unnoteToday(kind) } })
     }
 
     /// 밤이나 쉬는 날, 산책을 다녀온 뒤에는 엎드려 쉬고, 그 밖에는 앉아서 기다린다.
@@ -100,7 +115,7 @@ struct PlaceView: View {
         guard hasSettled else { return .stand }
         let hour = Calendar.current.component(.hour, from: now)
         let walkedToday = walks.first.map { Calendar.current.isDate($0.startedAt, inSameDayAs: now) } ?? false
-        return dog.restingSince != nil || walkedToday || hour >= 22 || hour < 6 ? .down : .sit
+        return dog.farewellAt != nil || dog.restingSince != nil || walkedToday || isNoted(.rest, now) || isNoted(.walkedWithoutApp, now) || hour >= 22 || hour < 6 ? .down : .sit
     }
 
     private func choose(_ d: Dog, _ on: Bool) {
@@ -114,13 +129,15 @@ struct PlaceView: View {
         var c = Greeting.Context(dogName: dog.name, ownerCall: app.preferences.ownerCall)
         let mine = walks.filter { $0.dogIDs.contains(dog.id) }
         c.isFirstDay = mine.isEmpty && cal.isDate(dog.createdAt, inSameDayAs: now)
-        c.isBirthday = !dog.isBirthdayEstimated && cal.dateComponents([.month, .day], from: dog.birthday) == cal.dateComponents([.month, .day], from: now)
+        c.isBirthday = !dog.isBirthdayEstimated && DDay.days(until: DDay.nextYearly(dog.birthday, after: now, calendar: cal), from: now, calendar: cal) == 0
         c.weather = app.weather.now
         c.suitability = app.weather.now.map { Suitability($0, breed: dog.breed, months: dog.months(at: now)) }
         c.lastWalkEndedAt = mine.first?.endedAt
         c.distanceToday = mine.filter { cal.isDate($0.startedAt, inSameDayAs: now) }.reduce(0) { $0 + $1.distance }
         c.lastVisit = app.lastVisit
-        c.isResting = dog.restingSince != nil || notes.contains { $0.kind == .rest && cal.isDate($0.date, inSameDayAs: now) }
+        c.isResting = dog.restingSince != nil || isNoted(.rest, now)
+        c.walkedWithoutApp = isNoted(.walkedWithoutApp, now)
+        c.isFarewell = dog.farewellAt != nil
         return Greeting(c, now: now, calendar: cal)
     }
 }

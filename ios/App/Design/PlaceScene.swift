@@ -33,11 +33,9 @@ struct PlaceScene<Dog: View>: View {
                     c.fill(near, with: .color(sky.near))
                     c.clip(to: near)
                     draw(trails, in: &c, size: size, top: horizon + h * 0.05, color: sky.trail)
-                    if sky.isRaining {
-                        c.stroke(Self.rain(size), with: .color(Theme.ivory.opacity(0.25)), lineWidth: 1)
-                    }
                 }
                 .allowsHitTesting(false)
+                if sky.isRaining || sky.isSnowing { Falling(isSnow: sky.isSnowing).allowsHitTesting(false) }
             }
         }
         .ignoresSafeArea()
@@ -70,12 +68,33 @@ struct PlaceScene<Dog: View>: View {
         }
     }
 
-    private static func rain(_ s: CGSize) -> Path {
-        Path { p in
-            for i in 0..<70 {
-                let x = CGFloat((i * 73) % 101) / 100 * s.width, y = CGFloat((i * 37) % 97) / 96 * s.height
-                p.move(to: CGPoint(x: x, y: y))
-                p.addLine(to: CGPoint(x: x - 4, y: y + 18))
+}
+
+/// 내리는 비와 눈. 동작 줄이기를 켜면 멈춘 그림으로 둔다.
+private struct Falling: View {
+    var isSnow: Bool
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill)) { t in
+            Canvas { c, s in
+                let time = isStill ? 0 : t.date.timeIntervalSinceReferenceDate
+                for i in 0..<(isSnow ? 80 : 60) {
+                    // 앞에 있는 것일수록 크고 빠르다.
+                    let near = Double((i * 29) % 17) / 16
+                    let speed = isSnow ? 0.035 + 0.05 * near : 0.8 + 0.5 * near
+                    let y = (Double((i * 37) % 97) / 96 + time * speed).truncatingRemainder(dividingBy: 1) * (s.height + 40) - 20
+                    let x = Double((i * 73) % 101) / 100 * s.width
+                    if isSnow {
+                        let r = 1.2 + 2 * near, sway = sin(time * (0.4 + near * 0.4) + Double(i)) * 10
+                        c.fill(Path(ellipseIn: CGRect(x: x + sway - r, y: y - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(0.45 + 0.45 * near)))
+                    } else {
+                        var p = Path()
+                        p.move(to: CGPoint(x: x, y: y))
+                        p.addLine(to: CGPoint(x: x - 3, y: y + 14 + 8 * near))
+                        c.stroke(p, with: .color(Theme.ivory.opacity(0.14 + 0.16 * near)), lineWidth: 1)
+                    }
+                }
             }
         }
     }
@@ -85,6 +104,7 @@ struct PlaceSky {
     let top, bottom, far, middle, near, trail, lightColor, text: Color
     let light: CGPoint?
     let isRaining: Bool
+    let isSnowing: Bool
     /// 하늘이 어두워 밝은 글자를 써야 하는지.
     let isDark: Bool
 
@@ -104,20 +124,27 @@ struct PlaceSky {
         ]
         let i = keys.lastIndex { $0.0 <= hour }.map { min($0, keys.count - 2) } ?? 0
         let t = (hour - keys[i].0) / (keys[i + 1].0 - keys[i].0)
-        let raining = weather?.isRaining ?? false
-        let colors = zip(keys[i].1, keys[i + 1].1).map { a, b in
+        let raining = weather?.isRaining ?? false, snowing = weather?.isSnowing ?? false
+        let dark = hour < 6 || hour >= 17.6
+        // 눈이 오면 하늘은 흐려지고 언덕은 하얗게 덮인다. 앞 땅이 가장 희고, 밤에는 푸르스름하게 가라앉는다.
+        let snow = dark ? ["#2B3A44", "#56666F", "#55676F", "#64777F", "#74888F"] : ["#94A6AF", "#DCE3E5", "#C3D0D5", "#D3DDE0", "#E4EAEB"]
+        let colors = zip(zip(keys[i].1, keys[i + 1].1), snow).map { pair, white in
+            let (a, b) = pair
             let mixed = Color(hex: a).mixed(Color(hex: b), t)
+            if snowing { return mixed.mixed(Color(hex: white), 0.85) }
             return raining ? mixed.mixed(Color(hex: "#4C5E5F"), 0.45) : mixed
         }
         (top, bottom, far, middle, near) = (colors[0], colors[1], colors[2], colors[3], colors[4])
-        isRaining = raining
-        isDark = hour < 6 || hour >= 17.6 || raining
+        isRaining = raining && !snowing
+        isSnowing = snowing
+        isDark = dark || (raining && !snowing)
         text = isDark ? Theme.ivory : Theme.pine
-        trail = isDark ? Theme.brass : Color(hex: "#F3DDA4")
+        // 흰 눈 위에서는 짙은 황동색이라야 길이 보인다.
+        trail = snowing && !dark ? Color(hex: "#A87B22") : isDark ? Theme.brass : Color(hex: "#F3DDA4")
         let isDay = hour >= 6 && hour < 19
         // 해는 아침에 왼쪽, 저녁에 오른쪽에 있다. 인사말과 겹치지 않게 낮은 곳을 지난다.
         let along = isDay ? (hour - 6) / 13 : (hour >= 19 ? (hour - 19) : hour + 5) / 11
-        light = raining ? nil : CGPoint(x: 0.12 + 0.76 * along, y: 0.36 - 0.08 * sin(.pi * along))
+        light = raining || snowing ? nil : CGPoint(x: 0.12 + 0.76 * along, y: 0.36 - 0.08 * sin(.pi * along))
         lightColor = isDay ? Color(hex: "#F6E3B4") : Color(hex: "#DDE3DC").opacity(0.85)
     }
 }

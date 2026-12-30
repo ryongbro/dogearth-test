@@ -73,6 +73,7 @@ extension Dog {
     var memo: String = ""
     var temperature: Double?
     var wasRaining: Bool = false
+    var wasSnowing: Bool = false
     /// 저장할 때 정한 순번. 앞의 산책을 지워도 엽서의 글이 바뀌지 않는다.
     var number: Int = 1
     /// 빠뜨려서 직접 적은 산책.
@@ -90,6 +91,7 @@ extension Dog {
         self.number = number
         temperature = weather?.temperature
         wasRaining = weather?.isRaining ?? false
+        wasSnowing = weather?.isSnowing ?? false
         routeData = Self.pack(s.segments)
         marksData = Self.pack(s.marks)
         // 점 하나 크기보다 자세한 굴곡은 작은 그림에서 보이지 않는다.
@@ -117,7 +119,13 @@ extension Dog {
 
     func postcard(dogs: [Dog]) -> Postcard {
         let names = dogs.filter { dogIDs.contains($0.id) }.map(\.name)
-        return Postcard(.init(walkID: id, dogName: names.first ?? "강아지", startedAt: startedAt, distance: distance, elapsed: elapsed, walkNumber: number, isRaining: wasRaining, temperature: temperature), calendar: .current)
+        return Postcard(.init(walkID: id, dogName: Self.together(names), startedAt: startedAt, distance: distance, elapsed: elapsed, walkNumber: number, isRaining: wasRaining, isSnowing: wasSnowing, temperature: temperature), calendar: .current)
+    }
+
+    /// 둘이면 함께 부르고, 셋부터는 첫 아이와 나머지로 줄인다.
+    private static func together(_ names: [String]) -> String {
+        guard let first = names.first else { return "강아지" }
+        return names.count == 1 ? first : "\(first.with(.with)) \(names.count == 2 ? names[1] : "아이들")"
     }
 
     static func pack<T: Encodable>(_ v: T) -> Data {

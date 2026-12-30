@@ -14,10 +14,11 @@ public struct Postcard: Hashable, Sendable {
         /// 이번을 포함해 함께 걸은 횟수.
         public var walkNumber: Int
         public var isRaining: Bool
+        public var isSnowing: Bool
         public var temperature: Double?
         public var friendDogName: String?
 
-        public init(walkID: UUID, dogName: String, startedAt: Date, distance: Double, elapsed: TimeInterval, walkNumber: Int, isRaining: Bool = false, temperature: Double? = nil, friendDogName: String? = nil) {
+        public init(walkID: UUID, dogName: String, startedAt: Date, distance: Double, elapsed: TimeInterval, walkNumber: Int, isRaining: Bool = false, isSnowing: Bool = false, temperature: Double? = nil, friendDogName: String? = nil) {
             self.walkID = walkID
             self.dogName = dogName
             self.startedAt = startedAt
@@ -25,6 +26,7 @@ public struct Postcard: Hashable, Sendable {
             self.elapsed = elapsed
             self.walkNumber = walkNumber
             self.isRaining = isRaining
+            self.isSnowing = isSnowing
             self.temperature = temperature
             self.friendDogName = friendDogName
         }
@@ -50,6 +52,9 @@ public struct Postcard: Hashable, Sendable {
         } else if f.walkNumber % 50 == 0 {
             title = "\(f.walkNumber)번째 산책"
             body = "어느새 \(name.with(.with)) \(f.walkNumber)번을 걸었어요."
+        } else if f.isSnowing {
+            title = "눈 내린 \(when)"
+            body = "하얀 길에 \(name.with(.with)) 발자국을 남겼어요."
         } else if f.isRaining {
             title = "비 오는 \(when)"
             body = "비가 와도 \(name.with(.topic)) 나가고 싶었어요."
@@ -58,7 +63,7 @@ public struct Postcard: Hashable, Sendable {
             body = "입김이 나는 길을 함께 걸었어요."
         } else if f.elapsed < 600 {
             title = "짧은 \(when) 산책"
-            body = "잠깐이어도 \(name)에게는 좋은 바깥이에요."
+            body = "잠깐이어도 \(name)에게는 좋은 바깥바람이었어요."
         } else {
             let lines = [
                 "\(name.with(.subject)) 고른 길로 걸었어요.",

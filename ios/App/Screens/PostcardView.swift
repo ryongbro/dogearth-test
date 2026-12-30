@@ -65,7 +65,9 @@ struct PostcardView: View {
     @State private var askReminders = false
 
     private static let moods = ["신났어요", "편안했어요", "피곤해했어요", "겁먹었어요"]
-    private var photo: UIImage? { walk.sortedPhotos.first.flatMap { UIImage(data: $0.data) } }
+    /// 글을 쓸 때마다 사진을 다시 읽고 엽서를 다시 그리지 않도록 만들어 둔다.
+    @State private var photo: UIImage?
+    @State private var rendered: Image?
 
     var body: some View {
         NavigationStack {
@@ -116,6 +118,10 @@ struct PostcardView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("보관하기") { close() }.accessibilityIdentifier("keep-postcard") }
             }
             .onChange(of: picked) { addPicked() }
+            .task(id: walk.sortedPhotos.first?.id) {
+                photo = if let p = walk.sortedPhotos.first { await PhotoData.load(p.data, side: 1400) } else { nil }
+                rendered = render()
+            }
             .alert("사진을 읽지 못했어요", isPresented: $photoFailed) { Button("확인") {} } message: { Text("다른 사진을 골라 주세요.") }
             .fullScreenCover(isPresented: $showCamera) { CameraPicker { add($0.jpegData(compressionQuality: 0.95)) }.ignoresSafeArea() }
             .confirmationDialog("산책할 시간에 알려 드릴까요?", isPresented: $askReminders, titleVisibility: .visible) {
@@ -126,7 +132,7 @@ struct PostcardView: View {
         .interactiveDismissDisabled(isFresh)
     }
 
-    @MainActor private var rendered: Image? {
+    private func render() -> Image? {
         let r = ImageRenderer(content: PostcardCard(walk: walk, dogs: dogs, photo: photo))
         r.scale = max(3, scale)
         return r.uiImage.map(Image.init(uiImage:))
@@ -172,12 +178,36 @@ struct PostcardView: View {
 
 /// 사진은 화면과 엽서에 충분한 크기로 줄이고, 촬영 위치 같은 숨은 정보는 버린다.
 enum PhotoData {
+    /// 큰 사진을 푸는 동안 화면이 멈추지 않게 뒤에서 작게 읽는다.
+    static func load(_ d: Data, side: CGFloat) async -> UIImage? {
+        await Task.detached { thumbnail(d, side: side).map(UIImage.init(cgImage:)) }.value
+    }
+
+    nonisolated private static func thumbnail(_ d: Data, side: CGFloat) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: side,
+        ] as CFDictionary)
+    }
+
     static func shrink(_ d: Data) -> Data? {
-        guard let source = CGImageSourceCreateWithData(d as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                  kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 2048,
-              ] as CFDictionary) else { return nil }
-        return UIImage(cgImage: image).jpegData(compressionQuality: 0.82)
+        thumbnail(d, side: 2048).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.82) }
+    }
+}
+
+/// 보관한 사진. 다 읽기 전에는 바탕색으로 자리를 지킨다.
+struct StoredPhoto: View {
+    var photo: Photo
+    /// 화면에 필요한 크기(픽셀).
+    var side: CGFloat
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let image { Image(uiImage: image).resizable() } else { Theme.surface }
+        }
+        .aspectRatio(image.map { $0.size.width / $0.size.height } ?? 0.75, contentMode: .fill)
+        .task(id: photo.id) { image = await PhotoData.load(photo.data, side: side) }
     }
 }
 

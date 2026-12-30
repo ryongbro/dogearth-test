@@ -163,6 +163,8 @@ import Observation
 
     func currentLocation() async -> CLLocation? {
         guard isAllowed else { return nil }
+        // 걷는 중에 한 번만 받기를 부르면 이어지던 위치 기록이 멈출 수 있다.
+        if state?.isPaused == false { return lastLocation }
         if let l = lastLocation, Date.now.timeIntervalSince(l.timestamp) < 300 { return l }
         return await withCheckedContinuation { c in
             waiting.append(c)

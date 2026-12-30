@@ -20,6 +20,10 @@ public struct Greeting: Hashable, Sendable {
         public var lastVisit: Date?
         /// 아픈 날 등으로 산책 권유를 멈춘 상태.
         public var isResting = false
+        /// 이별한 강아지. 강아지 목소리로 말하거나 산책을 권하지 않는다.
+        public var isFarewell = false
+        /// 앱 없이 다녀왔다고 오늘 적은 경우.
+        public var walkedWithoutApp = false
 
         public init(dogName: String, ownerCall: String) {
             self.dogName = dogName
@@ -33,7 +37,7 @@ public struct Greeting: Hashable, Sendable {
         let name = c.ownerCall.trimmingCharacters(in: .whitespaces)
         let call = name.isEmpty ? "" : "\(name), "
         let degrees = c.weather.map { "\(Int($0.temperature.rounded()))도" }
-        let walkedToday = c.lastWalkEndedAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false
+        let walkedToday = c.walkedWithoutApp || (c.lastWalkEndedAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false)
         let daysAway = c.lastVisit.map { calendar.dateComponents([.day], from: $0, to: now).day ?? 0 } ?? 0
 
         let time = switch hour {
@@ -43,7 +47,9 @@ public struct Greeting: Hashable, Sendable {
         default: "\(call)아직 안 잤어요?"
         }
 
-        if c.isFirstDay, !walkedToday {
+        if c.isFarewell {
+            (hello, next) = ("\(c.dogName.with(.with)) 걸은 길, 여기 그대로 있어요.", "보고 싶을 때 언제든 들러요.")
+        } else if c.isFirstDay, !walkedToday {
             (hello, next) = ("\(call)반가워요. 저 \(c.dogName.with(.be)).", "오늘부터 우리 이야기를 여기 모아 봐요.")
         } else if c.isResting {
             (hello, next) = (time, "오늘은 옆에서 푹 쉴래요.")
@@ -56,7 +62,9 @@ public struct Greeting: Hashable, Sendable {
         } else if daysAway >= 7 {
             (hello, next) = ("\(call)왔어요? 보고 싶었어요.", "지난 이야기는 그대로 있어요.")
         } else if let s = c.suitability, let d = degrees {
-            switch (s.reasons.first, s.level) {
+            // 눈은 추위보다 먼저 말한다. 나가면 안 될 만큼 추우면 추위를 말한다.
+            let first: Suitability.Reason? = s.level != .avoid && s.reasons.contains(.snow) ? .snow : s.reasons.first
+            switch (first, s.level) {
             case (.heat, .avoid): (hello, next) = ("바깥이 \(d)예요. 저한테는 너무 더워요.", hour < 17 ? "해가 진 뒤에 만나요. 물도 챙겨 주세요." : "오늘은 집에서 놀아요. 물도 챙겨 주세요.")
             case (.heat, _), (.hotGround, _): (hello, next) = ("바깥이 \(d)예요. 바닥이 뜨거울 수 있어요.", "손을 10초 대 보고, 뜨거우면 조금 있다 가요.")
             case (.freezing, .avoid): (hello, next) = ("바깥이 \(d)예요. 저한테는 너무 추워요.", "오늘은 집에서 간식 찾기 놀이 어때요?")

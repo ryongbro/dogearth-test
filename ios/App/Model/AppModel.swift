@@ -65,6 +65,13 @@ import SwiftUI
         finished = save(done)
     }
 
+    /// 잘못 눌러 시작한 산책은 남기지 않는다.
+    func cancelWalk() {
+        guard recorder.finish() != nil else { return }
+        recorder.discard()
+        Task { await sharing.walkEnded() }
+    }
+
     @discardableResult func save(_ s: WalkState) -> Walk? {
         // 저장하고 기록 파일을 지우기 직전에 앱이 꺼졌으면 같은 산책이 두 번 들어올 수 있다.
         let id = s.id
@@ -102,6 +109,13 @@ import SwiftUI
         let start = Calendar.current.startOfDay(for: .now)
         let already = fetch(FetchDescriptor<CareNote>(predicate: #Predicate { $0.date >= start })).contains { $0.kind == kind }
         if !already { context.insert(CareNote(kind: kind)) }
+        commit()
+        planReminders()
+    }
+
+    func unnoteToday(_ kind: CareNote.Kind) {
+        let start = Calendar.current.startOfDay(for: .now)
+        fetch(FetchDescriptor<CareNote>(predicate: #Predicate { $0.date >= start })).filter { $0.kind == kind }.forEach(context.delete)
         commit()
         planReminders()
     }

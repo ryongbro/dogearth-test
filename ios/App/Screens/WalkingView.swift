@@ -160,6 +160,7 @@ struct WalkingView: View {
         .background(alignment: .bottom) { Theme.surface.frame(height: 60).offset(y: 50) }
         .confirmationDialog("산책을 끝낼까요?", isPresented: $isConfirmingEnd, titleVisibility: .visible) {
             Button("산책 끝내기") { app.endWalk() }
+            if s.elapsed(at: .now) < 60, s.distance < 30 { Button("남기지 않고 끝내기", role: .destructive) { app.cancelWalk() } }
             Button("계속 걷기", role: .cancel) {}
         }
     }

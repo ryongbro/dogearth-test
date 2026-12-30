@@ -23,14 +23,14 @@ import WeatherKit
                 temperature: current.temperature.converted(to: .celsius).value,
                 apparentTemperature: current.apparentTemperature.converted(to: .celsius).value,
                 humidity: current.humidity, windSpeed: current.wind.speed.converted(to: .metersPerSecond).value,
-                rainChance: next?.precipitationChance ?? 0, isRaining: Self.isWet(current.condition),
+                rainChance: next?.precipitationChance ?? 0, isRaining: Self.isWet(current.condition), isSnowing: Self.isSnow(current.condition),
                 uvIndex: current.uvIndex.value, isDaylight: current.isDaylight)
             hourly = hours.forecast.map { h in
                 (h.date, WeatherSnapshot(
                     temperature: h.temperature.converted(to: .celsius).value,
                     apparentTemperature: h.apparentTemperature.converted(to: .celsius).value,
                     humidity: h.humidity, windSpeed: h.wind.speed.converted(to: .metersPerSecond).value,
-                    rainChance: h.precipitationChance, isRaining: Self.isWet(h.condition),
+                    rainChance: h.precipitationChance, isRaining: Self.isWet(h.condition), isSnowing: Self.isSnow(h.condition),
                     uvIndex: h.uvIndex.value, isDaylight: h.isDaylight))
             }
             attribution = try? await WeatherService.shared.attribution
@@ -49,6 +49,13 @@ import WeatherKit
     private static func isWet(_ c: WeatherCondition) -> Bool {
         switch c {
         case .drizzle, .rain, .heavyRain, .freezingDrizzle, .freezingRain, .isolatedThunderstorms, .scatteredThunderstorms, .strongStorms, .thunderstorms, .sleet, .sunShowers, .wintryMix, .hurricane, .tropicalStorm, .hail: true
+        default: false
+        }
+    }
+
+    private static func isSnow(_ c: WeatherCondition) -> Bool {
+        switch c {
+        case .snow, .heavySnow, .flurries, .blizzard, .blowingSnow, .sunFlurries: true
         default: false
         }
     }

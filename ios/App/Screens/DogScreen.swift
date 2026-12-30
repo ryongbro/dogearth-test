@@ -124,8 +124,8 @@ private struct GrowthSection: View {
         } label: {
             VStack(spacing: 6) {
                 ZStack {
-                    if let p = photo(at: m), isOpen, let i = UIImage(data: p.data) {
-                        Color.clear.overlay { Image(uiImage: i).resizable().scaledToFill() }.clipped()
+                    if let p = photo(at: m), isOpen {
+                        Color.clear.overlay { StoredPhoto(photo: p, side: 480) }.clipped()
                     } else {
                         Theme.surface
                         DogStill(look: DogLook(name: dog.name, breed: dog.breed, months: m, coatIndex: dog.coatIndex, isMale: dog.isMale, tailRest: dog.tailRest))
@@ -241,7 +241,7 @@ private struct HealthSection: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .sheet(isPresented: $isAdding) { NoteEditor(day: .now, kind: .weight) }
+        .sheet(isPresented: $isAdding) { NoteEditor(day: .now, kind: .weight, canPickDay: true) }
     }
 }
 

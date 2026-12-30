@@ -194,8 +194,8 @@ private struct WalkRow: View {
                 Text("\(Format.distanceText(walk.distance)), \(Format.duration(walk.elapsed))").font(.subheadline).foregroundStyle(Theme.muted)
             }
             Spacer()
-            if let p = walk.sortedPhotos.first, let i = UIImage(data: p.data) {
-                Image(uiImage: i).resizable().scaledToFill().frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 8)).accessibilityHidden(true)
+            if let p = walk.sortedPhotos.first {
+                StoredPhoto(photo: p, side: 200).frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 8)).accessibilityHidden(true)
             }
             Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.muted).accessibilityHidden(true)
         }
@@ -244,7 +244,7 @@ struct WalkDetailView: View {
                 }
                 if !walk.memo.isEmpty { Text(walk.memo) }
                 ForEach(walk.sortedPhotos) { p in
-                    if let i = UIImage(data: p.data) { Image(uiImage: i).resizable().scaledToFit().clipShape(.rect(cornerRadius: 12)).accessibilityLabel("산책 사진") }
+                    StoredPhoto(photo: p, side: 1400).clipShape(.rect(cornerRadius: 12)).accessibilityLabel("산책 사진")
                 }
                 Button("엽서 보기") { showPostcard = true }.buttonStyle(.quiet)
             }
@@ -324,6 +324,7 @@ struct ManualWalkView: View {
             // 건드리지 않은 값은 반올림으로 바뀌지 않게 둔다.
             if abs(walk.distance - meters) >= 10 { walk.distance = meters }
             if abs(walk.elapsed - seconds) >= 60 { walk.elapsed = seconds }
+            walk.endedAt = start + walk.endedAt.timeIntervalSince(walk.startedAt)
             walk.startedAt = start
         } else {
             context.insert(Walk(manualStart: start, elapsed: seconds, distance: meters, dogIDs: app.walkingDogs.map(\.id), number: walks.count + 1))
@@ -340,8 +341,10 @@ struct NoteEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query(sort: \Dog.createdAt) private var dogs: [Dog]
-    var day: Date
+    @State var day: Date
     @State var kind = CareNote.Kind.diary
+    /// 지난 접종이나 병원 날을 뒤늦게 적을 때.
+    var canPickDay = false
     @State private var text = ""
     @State private var kg: Double?
     @State private var dogID: UUID?
@@ -350,6 +353,7 @@ struct NoteEditor: View {
         NavigationStack {
             Form {
                 Picker("종류", selection: $kind) { ForEach(CareNote.Kind.writable, id: \.self) { Text($0.title).tag($0) } }
+                if canPickDay { DatePicker("날짜", selection: $day, in: ...Date.now, displayedComponents: .date) }
                 if dogs.count > 1 { Picker("강아지", selection: $dogID) { ForEach(dogs) { Text($0.name).tag(Optional($0.id)) } } }
                 if kind == .weight {
                     LabeledContent("몸무게(kg)") { TextField("0.0", value: $kg, format: .number.precision(.fractionLength(0...2))).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
