@@ -154,4 +154,30 @@ nonisolated final class Screenshots: XCTestCase {
         sleep(6)
         shoot("35-farewell")
     }
+
+    /// 글자를 크게 쓰는 사람의 화면과, 애플의 자동 접근성 검사.
+    @MainActor func testLargeTextAndAccessibility() throws {
+        let app = launch("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 20))
+        sleep(6)
+        shoot("50-large-place")
+        for (i, tab) in ["기록", "강아지", "친구"].enumerated() {
+            app.tabBars.buttons[tab].tap()
+            sleep(4)
+            shoot("5\(i + 1)-large-tab")
+        }
+        app.terminate()
+        let normal = launch()
+        XCTAssert(normal.buttons["start-walk"].waitForExistence(timeout: 20))
+        sleep(4)
+        for tab in ["산책", "기록", "강아지", "친구"] {
+            normal.tabBars.buttons[tab].tap()
+            sleep(3)
+            // 지도 속 글자처럼 고칠 수 없는 것도 잡히므로 목록으로 남기고 사람이 고른다.
+            try normal.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .textClipped, .dynamicType]) { issue in
+                print("AUDIT \(tab) | \(issue.compactDescription) | \(issue.element?.label ?? "-") | \(issue.element?.frame ?? .zero)")
+                return true
+            }
+        }
+    }
 }
