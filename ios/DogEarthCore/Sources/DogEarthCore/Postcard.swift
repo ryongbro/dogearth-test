@@ -45,7 +45,7 @@ public struct Postcard: Hashable, Sendable {
 
         if let friend = f.friendDogName {
             title = "\(name.with(.with)) \(friend)"
-            body = "둘이 나란히 걸은 \(when)이에요."
+            body = "둘이 나란히 걸은 \(when.with(.be))."
         } else if f.walkNumber == 1 {
             title = "첫 산책"
             body = "\(name.with(.with)) 남긴 첫 번째 길이에요."

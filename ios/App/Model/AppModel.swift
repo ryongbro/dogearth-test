@@ -6,6 +6,9 @@ import SwiftUI
 
 /// 화면들이 함께 쓰는 것을 묶고, 산책의 시작과 끝을 잇는다.
 @Observable final class AppModel {
+    /// 시리와 단축어가 부를 때 쓴다. 앱에는 하나만 있다.
+    private(set) static weak var current: AppModel?
+
     enum Tab: Hashable { case place, records, dog, friends }
 
     let preferences: Preferences
@@ -40,6 +43,7 @@ import SwiftUI
         if let u = recorder.unfinished() {
             if u.isEnded { save(u) } else { unfinished = u }
         }
+        Self.current = self
     }
 
     // MARK: 산책
@@ -53,10 +57,22 @@ import SwiftUI
 
     func startWalk() {
         guard recorder.state == nil else { return }
+        // 새 산책은 기록 파일을 새로 쓰므로, 답하지 않은 지난 산책을 먼저 보관한다.
+        if let u = unfinished {
+            guard save(recorder.closeUnfinished(u)) != nil else { return }
+            unfinished = nil
+        }
         if recorder.authorization == .notDetermined { recorder.requestPermission() }
         do { try recorder.start(dogs: walkingDogs) } catch {
             notice = "산책 기록 파일을 만들지 못했어요. 아이폰 저장 공간을 확인해 주세요."
         }
+    }
+
+    /// 알림이나 시리로 시작할 때. 강아지를 아직 소개하지 않았거나 이별한 강아지뿐이면 시작하지 않는다.
+    func startFromOutside() {
+        tab = .place
+        guard !walkingDogs.isEmpty else { return }
+        startWalk()
     }
 
     func endWalk() {
@@ -122,9 +138,7 @@ import SwiftUI
 
     private func answer(_ a: ReminderCenter.Answer) {
         switch a {
-        case .start:
-            tab = .place
-            startWalk()
+        case .start: startFromOutside()
         case .walked: noteToday(.walkedWithoutApp)
         case .rest: noteToday(.rest)
         }

@@ -225,6 +225,9 @@ func near(_ a: Double, _ b: Double, _ tol: Double) -> Bool { abs(a - b) <= tol }
         #expect(Postcard(f, calendar: utc) == Postcard(f, calendar: utc))
         f.walkNumber = 1
         #expect(Postcard(f, calendar: utc).title == "첫 산책")
+        f.friendDogName = "보리"
+        f.startedAt = utc.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 15))!
+        #expect(Postcard(f, calendar: utc).body == "둘이 나란히 걸은 오후예요.")
     }
 
     @Test func gpxEscapes() { #expect(GPX.document(name: "A&B", segments: [[pt(0, east: 0)]]).contains("A&amp;B")) }
