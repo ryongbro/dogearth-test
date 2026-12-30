@@ -131,7 +131,7 @@ struct PlaceSky {
         let colors = zip(zip(keys[i].1, keys[i + 1].1), snow).map { pair, white in
             let (a, b) = pair
             let mixed = Color(hex: a).mixed(Color(hex: b), t)
-            if snowing { return mixed.mixed(Color(hex: white), 0.85) }
+            if snowing { return mixed.mixed(Color(hex: white), 0.95) }
             return raining ? mixed.mixed(Color(hex: "#4C5E5F"), 0.45) : mixed
         }
         (top, bottom, far, middle, near) = (colors[0], colors[1], colors[2], colors[3], colors[4])

@@ -8,7 +8,7 @@ permissions:
 jobs:
   app:
     # 공개 저장소에서는 표준 macOS 실행기가 무료다. 저장소를 비공개로 바꾸면 요금이 붙는다.
-    # 애플 칩 실행기가 모자라 15분 뒤 취소될 때가 많아 인텔에도 함께 건다. 출시 준비 때 xcode-27로 다시 확인한다.
+    # 애플 칩 실행기가 모자라 15분 뒤 취소될 때가 많아 인텔에서도 빌드한다. 인텔은 화면 시험이 너무 느려 빌드만 확인한다. 출시 준비 때 xcode-27로 다시 확인한다.
     strategy:
       fail-fast: false
       matrix: { os: [macos-15-intel, macos-15] }
@@ -33,6 +33,7 @@ jobs:
           grep -E "^[0-9]+\.[[:space:]]" build.log | cut -c1-600 | sort -u || true
           [ -z "$FAILED" ] || { grep -vE "^/|^ *[|\`]" build.log | tail -30; exit 1; }
       - name: 화면 시험과 갈무리
+        if: matrix.os == 'macos-15'
         run: |
           xcrun simctl list devices available | grep iPhone
           NAME=$(xcrun simctl list devices available | grep -oE "iPhone [0-9]+( Pro)?" | sort -Vu | tail -1)
@@ -46,14 +47,14 @@ jobs:
           for f in $(ls -t ~/Library/Logs/DiagnosticReports/DogEarth*.ips 2>/dev/null | head -2); do python3 ios/scripts/crash-frames.py "$f"; done
           exit 1
       - name: 갈무리 꺼내기
-        if: always()
+        if: always() && matrix.os == 'macos-15'
         run: |
           mkdir -p shots && xcrun xcresulttool export attachments --path result.xcresult --output-path shots || true
           ls shots | head -40
       - name: 갈무리를 로그에도 남기기
         # 그림 보관소에 닿지 못하는 곳에서도 ios/scripts/shots-from-log.py로 꺼내 볼 수 있다. 예시 자료만 담긴 화면이다.
-        if: always()
+        if: always() && matrix.os == 'macos-15'
         run: python3 ios/scripts/shots-to-log.py shots
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.os == 'macos-15'
         with: { name: 'screenshots-${{ matrix.os }}', path: shots, retention-days: 7, if-no-files-found: ignore }
