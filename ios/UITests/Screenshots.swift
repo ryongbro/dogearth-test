@@ -64,6 +64,11 @@ nonisolated final class Screenshots: XCTestCase {
             app.tabBars.buttons[tab].tap()
             sleep(8)
             shoot("1\(i + 1)-tab")
+            if tab == "강아지" {
+                app.swipeUp()
+                sleep(2)
+                shoot("14-dog-more")
+            }
         }
         app.tabBars.buttons["산책"].tap()
         stroll(0..<1)

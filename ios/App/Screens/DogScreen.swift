@@ -1,3 +1,4 @@
+import Charts
 import DogEarthCore
 import PhotosUI
 import SwiftData
@@ -218,9 +219,34 @@ private struct SpecialDaysSection: View {
 }
 
 private struct HealthSection: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
     var dog: Dog
     var notes: [CareNote]
     @State private var isAdding = false
+
+    /// 몸무게를 두 번 이상 적었으면 변화를 선으로 보여 준다. 좋고 나쁨은 판단하지 않는다.
+    @ViewBuilder private var weights: some View {
+        let points = notes.filter { $0.kind == .weight && $0.value != nil }.sorted { $0.date < $1.date }
+        if points.count >= 2, let low = points.compactMap(\.value).min(), let high = points.compactMap(\.value).max() {
+            let room = max(0.5, (high - low) * 0.3)
+            Chart(points) { n in
+                LineMark(x: .value("날짜", n.date), y: .value("kg", n.value ?? 0)).interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                PointMark(x: .value("날짜", n.date), y: .value("kg", n.value ?? 0)).symbolSize(36)
+            }
+            .foregroundStyle(Theme.ink)
+            .chartYScale(domain: max(0, low - room)...(high + room))
+            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in
+                AxisGridLine().foregroundStyle(Theme.line)
+                AxisValueLabel { if let kg = v.as(Double.self) { Text("\(kg.formatted(.number.precision(.fractionLength(0...1))))kg") } }
+            } }
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.month().day()) } }
+            .frame(height: 140)
+            .padding(16)
+            .background(Theme.surface, in: .rect(cornerRadius: 20))
+            .accessibilityLabel("몸무게 변화")
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -230,6 +256,7 @@ private struct HealthSection: View {
                 Button { isAdding = true } label: { Image(systemName: "plus").frame(width: 44, height: 44) }.accessibilityLabel("건강 메모 더하기")
             }
             if notes.isEmpty { EmptyNote(title: "아직 메모가 없어요", text: "몸무게, 예방접종, 병원 기록을 적어 두면 병원에서 바로 보여 줄 수 있어요.") }
+            weights
             ForEach(notes.prefix(8)) { n in
                 HStack(alignment: .firstTextBaseline) {
                     Text(n.date.formatted(.dateTime.year(.twoDigits).month(.twoDigits).day(.twoDigits))).font(.subheadline).foregroundStyle(Theme.muted).monospacedDigit()
@@ -238,7 +265,14 @@ private struct HealthSection: View {
                     Spacer()
                 }
                 .frame(minHeight: 36)
+                .contentShape(.rect)
                 .accessibilityElement(children: .combine)
+                .contextMenu {
+                    Button("지우기", role: .destructive) {
+                        context.delete(n)
+                        app.commit()
+                    }
+                }
             }
         }
         .sheet(isPresented: $isAdding) { NoteEditor(day: .now, kind: .weight, canPickDay: true) }

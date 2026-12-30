@@ -51,7 +51,7 @@ struct DogWidgetView: View {
                 guard isWide, let trail = dog?.trail else { return }
                 var path = Path()
                 for seg in trail where seg.count > 1 {
-                    path.addSmoothLine(seg.map { CGPoint(x: s.width * (0.06 + 0.34 * $0.x), y: s.height * (0.8 + 0.15 * $0.y)) })
+                    path.addSmoothLine(seg.map { CGPoint(x: s.width * (0.07 + 0.25 * $0.x), y: s.height * (0.77 + 0.19 * $0.y)) })
                 }
                 c.stroke(path, with: .color(sky.trail), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }

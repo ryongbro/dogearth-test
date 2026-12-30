@@ -57,7 +57,7 @@ enum Demo {
             context.insert(walk)
             if number % 3 == 2 { context.insert(Photo(data: picture(number), takenAt: start, walk: walk)) }
         }
-        context.insert(CareNote(kind: .weight, date: now - 86400 * 9, value: 24.3, dogID: dog.id))
+        for (ago, kg) in [(96.0, 23.4), (64, 23.9), (33, 24.5), (9, 24.3)] { context.insert(CareNote(kind: .weight, date: now - 86400 * ago, value: kg, dogID: dog.id)) }
         context.insert(CareNote(kind: .diary, date: now - 86400 * 4, text: "마당에서 눈을 처음 봤다.", dogID: dog.id))
         context.insert(SpecialDay(title: "처음 만난 날", date: cal.date(byAdding: .day, value: 23, to: now)!, isYearly: true, dogID: dog.id))
         try? context.save()
