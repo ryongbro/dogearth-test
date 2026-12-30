@@ -132,6 +132,9 @@ struct PlaceView: View {
         c.isBirthday = !dog.isBirthdayEstimated && DDay.days(until: DDay.nextYearly(dog.birthday, after: now, calendar: cal), from: now, calendar: cal) == 0
         c.weather = app.weather.now
         c.suitability = app.weather.now.map { Suitability($0, breed: dog.breed, months: dog.months(at: now)) }
+        if let s = c.suitability, s.level != .good {
+            c.betterAt = BetterTime.find(app.weather.hourly, breed: dog.breed, months: dog.months(at: now), now: now, calendar: cal)
+        }
         c.lastWalkEndedAt = mine.first?.endedAt
         c.distanceToday = mine.filter { cal.isDate($0.startedAt, inSameDayAs: now) }.reduce(0) { $0 + $1.distance }
         c.lastVisit = app.lastVisit

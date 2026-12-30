@@ -13,6 +13,8 @@ public struct Greeting: Hashable, Sendable {
         public var isBirthday = false
         public var weather: WeatherSnapshot?
         public var suitability: Suitability?
+        /// 지금은 나쁘지만 오늘 안에 걷기 좋아지는 때.
+        public var betterAt: Date?
         public var lastWalkEndedAt: Date?
         /// 오늘 함께 걸은 거리(m).
         public var distanceToday = 0.0
@@ -64,15 +66,16 @@ public struct Greeting: Hashable, Sendable {
         } else if let s = c.suitability, let d = degrees {
             // 눈은 추위보다 먼저 말한다. 나가면 안 될 만큼 추우면 추위를 말한다.
             let first: Suitability.Reason? = s.level != .avoid && s.reasons.contains(.snow) ? .snow : s.reasons.first
+            let better = c.betterAt.map { BetterTime.name($0, calendar: calendar) }
             switch (first, s.level) {
-            case (.heat, .avoid): (hello, next) = ("바깥이 \(d)예요. 저한테는 너무 더워요.", hour < 17 ? "해가 진 뒤에 만나요. 물도 챙겨 주세요." : "오늘은 집에서 놀아요. 물도 챙겨 주세요.")
-            case (.heat, _), (.hotGround, _): (hello, next) = ("바깥이 \(d)예요. 바닥이 뜨거울 수 있어요.", "손을 10초 대 보고, 뜨거우면 조금 있다 가요.")
+            case (.heat, .avoid): (hello, next) = ("바깥이 \(d)예요. 저한테는 너무 더워요.", better.map { "\($0)쯤 나가요. 물도 챙겨 주세요." } ?? (hour < 17 ? "해가 진 뒤에 만나요. 물도 챙겨 주세요." : "오늘은 집에서 놀아요. 물도 챙겨 주세요."))
+            case (.heat, _), (.hotGround, _): (hello, next) = ("바깥이 \(d)예요. 바닥이 뜨거울 수 있어요.", better.map { "\($0)쯤이면 한결 나을 거예요." } ?? "손을 10초 대 보고, 뜨거우면 조금 있다 가요.")
             case (.freezing, .avoid): (hello, next) = ("바깥이 \(d)예요. 저한테는 너무 추워요.", "오늘은 집에서 간식 찾기 놀이 어때요?")
             case (.freezing, _): (hello, next) = ("바깥이 \(d)예요. 코끝이 시린 날이에요.", "옷 입고 10분만 다녀와요.")
             case (.cold, _): (hello, next) = ("바깥이 \(d)예요. 조금 쌀쌀해요.", "옷 입고 짧게 다녀와요.")
-            case (.rain, _): (hello, next) = (c.weather?.isRaining == true ? "빗소리 들려요?" : "곧 비가 올 것 같아요.", "비가 그치면 나가도 좋고, 집에서 놀아도 좋아요.")
+            case (.rain, _): (hello, next) = (c.weather?.isRaining == true ? "빗소리 들려요?" : "곧 비가 올 것 같아요.", better.map { c.weather?.isRaining == true ? "\($0)쯤이면 비가 그칠 것 같아요." : "\($0)쯤이면 걱정 없이 걸을 수 있어요." } ?? "비가 그치면 나가도 좋고, 집에서 놀아도 좋아요.")
             case (.snow, _): (hello, next) = ("밖이 하얘졌어요.", "다녀오면 발을 닦아 주세요.")
-            case (.wind, _): (hello, next) = ("바람이 많이 불어요.", "오늘은 집에서 놀아요.")
+            case (.wind, _): (hello, next) = ("바람이 많이 불어요.", better.map { "\($0)쯤이면 잦아들 것 같아요." } ?? "오늘은 집에서 놀아요.")
             case (nil, _): (hello, next) = (time, hour >= 17 ? "바깥이 \(d)예요. 천천히 한 바퀴 어때요?" : "지금 \(d)예요. 동네 냄새 맡으러 가기 좋아요.")
             }
         } else {

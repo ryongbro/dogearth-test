@@ -169,3 +169,29 @@ let freshToken = #"{"access_token":"new","refresh_token":"r2","expires_in":3600,
         #expect(Memory.pick([d(2028, 11, 30)], now: d(2028, 12, 31), calendar: utc) == nil)
     }
 }
+
+@Suite struct BetterTimeTests {
+    let now = utc.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 13))!
+    func w(_ t: Double, rain: Double = 0) -> WeatherSnapshot { WeatherSnapshot(temperature: t, apparentTemperature: t, humidity: 0.5, windSpeed: 2, rainChance: rain, isRaining: rain > 0.9, uvIndex: 1, isDaylight: true) }
+    func find(_ list: [WeatherSnapshot]) -> Date? { BetterTime.find(list.enumerated().map { (now + Double($0 + 1) * 3600, $1) }, breed: .find("beagle"), months: 40, now: now, calendar: utc) }
+
+    @Test func waitsForTheHeatToPass() {
+        #expect(find([w(31), w(30), w(28), w(24), w(23)]) == now + 4 * 3600)
+        #expect(find([w(20, rain: 1), w(20), w(20, rain: 0.8), w(20), w(20)]) == now + 4 * 3600)
+        #expect(find([w(31), w(31)]) == nil)
+        #expect(find(Array(repeating: w(31), count: 8) + [w(22), w(22)]) == nil)
+        #expect(BetterTime.name(now + 6 * 3600, calendar: utc) == "저녁 7시" && BetterTime.name(now - 3600, calendar: utc) == "낮 12시")
+    }
+
+    @Test func greetingNamesTheTime() {
+        var c = Greeting.Context(dogName: "위스키", ownerCall: "")
+        c.weather = w(20, rain: 1)
+        c.suitability = Suitability(c.weather!, breed: .find("beagle"), months: 40)
+        c.betterAt = now + 3 * 3600
+        #expect(Greeting(c, now: now, calendar: utc).next == "오후 4시쯤이면 비가 그칠 것 같아요.")
+        // 아직 오지 않는 비에는 그친다는 말을 하지 않는다.
+        c.weather = w(20, rain: 0.7)
+        c.suitability = Suitability(c.weather!, breed: .find("beagle"), months: 40)
+        #expect(!Greeting(c, now: now, calendar: utc).next.contains("그칠"))
+    }
+}

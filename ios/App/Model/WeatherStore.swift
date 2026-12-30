@@ -41,11 +41,6 @@ import WeatherKit
         }
     }
 
-    func forecast(at date: Date) -> WeatherSnapshot? {
-        hourly.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
-            .flatMap { abs($0.date.timeIntervalSince(date)) <= 3600 ? $0.weather : nil }
-    }
-
     private static func isWet(_ c: WeatherCondition) -> Bool {
         switch c {
         case .drizzle, .rain, .heavyRain, .freezingDrizzle, .freezingRain, .isolatedThunderstorms, .scatteredThunderstorms, .strongStorms, .thunderstorms, .sleet, .sunShowers, .wintryMix, .hurricane, .tropicalStorm, .hail: true
@@ -61,8 +56,9 @@ import WeatherKit
     }
 
     #if DEBUG
-    func useDemo(_ w: WeatherSnapshot) {
+    func useDemo(_ w: WeatherSnapshot, later: WeatherSnapshot) {
         now = w
+        hourly = (1...12).map { (Date.now + Double($0) * 3600, $0 < 3 ? w : later) }
         fetchedAt = .distantFuture
     }
     #endif

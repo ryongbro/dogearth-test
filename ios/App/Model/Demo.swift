@@ -23,7 +23,10 @@ enum Demo {
         let model = AppModel(container: container, preferences: Preferences(defaults: defaults, directory: .temporaryDirectory), sharing: SharingStore(service: DemoSharing()), recorder: recorder)
         let raining = args.contains("-rain")
         let snowing = args.contains("-snow")
-        model.weather.useDemo(WeatherSnapshot(temperature: snowing ? -1 : 9, apparentTemperature: snowing ? -3 : 8, humidity: 0.5, windSpeed: 2, rainChance: raining ? 1 : 0, isRaining: raining, isSnowing: snowing, uvIndex: 2, isDaylight: true))
+        func weather(_ raining: Bool) -> WeatherSnapshot {
+            WeatherSnapshot(temperature: snowing ? -1 : 9, apparentTemperature: snowing ? -3 : 8, humidity: 0.5, windSpeed: 2, rainChance: raining ? 1 : 0, isRaining: raining, isSnowing: snowing, uvIndex: 2, isDaylight: true)
+        }
+        model.weather.useDemo(weather(raining), later: weather(false))
         return model
     }
 
