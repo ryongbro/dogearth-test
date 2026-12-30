@@ -41,7 +41,7 @@ public struct Coordinate: Codable, Hashable, Sendable {
 
 /// 경로를 그림으로 바꾸는 계산. 기록 달력의 작은 선과 엽서의 큰 선이 같은 값을 쓴다.
 public enum RouteShape {
-    public struct Point: Hashable, Sendable {
+    public struct Point: Codable, Hashable, Sendable {
         public var x: Double
         public var y: Double
         public init(x: Double, y: Double) { self.x = x; self.y = y }

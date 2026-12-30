@@ -21,9 +21,17 @@ import SwiftUI
         }
     }
 
+    @ViewBuilder private var root: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-widgets") { WidgetGallery() } else { RootView() }
+        #else
+        RootView()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
-            RootView()
+            root
                 .environment(model)
                 .modelContainer(model.container)
                 .tint(Theme.trail)

@@ -153,6 +153,10 @@ nonisolated final class Screenshots: XCTestCase {
         XCTAssertFalse(quiet.buttons["산책 시작"].exists)
         sleep(6)
         shoot("35-farewell")
+        quiet.terminate()
+        _ = launch("-widgets")
+        sleep(12)
+        shoot("60-widgets")
     }
 
     /// 글자를 크게 쓰는 사람의 화면과, 애플의 자동 접근성 검사.

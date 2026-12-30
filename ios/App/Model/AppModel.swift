@@ -185,6 +185,7 @@ import SwiftUI
     func becameActive() async {
         UserDefaults.standard.set(Date.now, forKey: "lastVisit")
         planReminders()
+        await updateWidget()
         if let l = await recorder.currentLocation() { await weather.refresh(at: l) }
         await sharing.load()
         await shareDogs()

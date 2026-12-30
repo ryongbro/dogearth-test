@@ -21,15 +21,15 @@ struct PlaceScene<Dog: View>: View {
                         let center = CGPoint(x: w * light.x, y: h * light.y)
                         c.fill(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)), with: .color(sky.lightColor))
                     }
-                    c.fill(Self.hill(size, y: horizon - h * 0.055, rise: h * 0.05, peak: 0.26), with: .color(sky.far))
-                    c.fill(Self.hill(size, y: horizon - h * 0.01, rise: h * 0.045, peak: 0.78), with: .color(sky.middle))
+                    c.fill(Path.hill(size, y: horizon - h * 0.055, rise: h * 0.05, peak: 0.26), with: .color(sky.far))
+                    c.fill(Path.hill(size, y: horizon - h * 0.01, rise: h * 0.045, peak: 0.78), with: .color(sky.middle))
                 }
                 dog
                     .frame(width: w * 1.1, height: w * 1.16)
                     // 발이 가운데 언덕 마루에 닿는 높이.
                     .position(x: w * 0.5, y: horizon - h * 0.078)
                 Canvas { c, size in
-                    let near = Self.hill(size, y: horizon + h * 0.02, rise: h * 0.022, peak: 0.5)
+                    let near = Path.hill(size, y: horizon + h * 0.02, rise: h * 0.022, peak: 0.5)
                     c.fill(near, with: .color(sky.near))
                     c.clip(to: near)
                     draw(trails, in: &c, size: size, top: horizon + h * 0.05, color: sky.trail)
@@ -57,8 +57,10 @@ struct PlaceScene<Dog: View>: View {
             c.stroke(path, with: .color(color.opacity(i == 0 ? 0.95 : max(0.12, 0.45 - Double(i) * 0.05))), style: StrokeStyle(lineWidth: i == 0 ? 3 : 1.5, lineCap: .round, lineJoin: .round))
         }
     }
+}
 
-    private static func hill(_ s: CGSize, y: CGFloat, rise: CGFloat, peak: CGFloat) -> Path {
+extension Path {
+    nonisolated static func hill(_ s: CGSize, y: CGFloat, rise: CGFloat, peak: CGFloat) -> Path {
         Path { p in
             p.move(to: CGPoint(x: 0, y: y + rise))
             p.addCurve(to: CGPoint(x: s.width, y: y + rise * 0.8), control1: CGPoint(x: s.width * peak * 0.8, y: y - rise), control2: CGPoint(x: s.width * (peak + (1 - peak) * 0.4), y: y - rise))
@@ -67,7 +69,6 @@ struct PlaceScene<Dog: View>: View {
             p.closeSubpath()
         }
     }
-
 }
 
 /// 내리는 비와 눈. 동작 줄이기를 켜면 멈춘 그림으로 둔다.

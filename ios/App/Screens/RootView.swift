@@ -41,7 +41,8 @@ struct RootView: View {
         }
         .foregroundStyle(Theme.ink)
         .onChange(of: phase, initial: true) {
-            if phase == .active { Task { await app.becameActive() } }
+            // 화면을 떠날 때 방금 한 일을 위젯에 옮긴다.
+            if phase == .active { Task { await app.becameActive() } } else if phase == .inactive { Task { await app.updateWidget() } }
         }
         .onOpenURL { url in
             guard let token = Invite.token(from: url) else { return }
