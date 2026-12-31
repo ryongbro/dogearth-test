@@ -64,8 +64,8 @@ import SwiftUI
         guard recorder.state == nil else { return }
         // 새 산책은 기록 파일을 새로 쓰므로, 답하지 않은 지난 산책을 먼저 보관한다.
         if let u = unfinished {
-            guard save(recorder.closeUnfinished(u)) != nil else { return }
             unfinished = nil
+            guard save(recorder.closeUnfinished(u)) != nil else { return }
         }
         if recorder.authorization == .notDetermined { recorder.requestPermission() }
         do { try recorder.start(dogs: walkingDogs) } catch {
@@ -122,10 +122,15 @@ import SwiftUI
         let isRecent = Date.now.timeIntervalSince(s.endedAt ?? s.lastEventAt) < 3600
         let walk = Walk(s, number: count + 1, weather: isRecent ? weather.now : nil)
         context.insert(walk)
-        for m in s.marks {
-            if let data = recorder.photoData(m) { context.insert(Photo(data: data, takenAt: m.at, walk: walk)) }
+        let photos = s.marks.compactMap { m in recorder.photoData(m).map { Photo(data: $0, takenAt: m.at, walk: walk) } }
+        photos.forEach(context.insert)
+        guard commit() else {
+            // 기록 파일은 그대로 있다. 새 산책이 덮어쓰지 않게 붙들고, 저장 공간을 비운 뒤 다시 저장하게 한다.
+            photos.forEach(context.delete)
+            context.delete(walk)
+            unfinished = s
+            return nil
         }
-        guard commit() else { return nil }
         recorder.discard()
         planReminders()
         return walk
@@ -141,7 +146,7 @@ import SwiftUI
     func continueUnfinished() {
         guard let u = unfinished else { return }
         unfinished = nil
-        recorder.resumeUnfinished(u)
+        recorder.continueAfterBreak(u)
     }
 
     // MARK: 하루 기록과 알림

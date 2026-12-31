@@ -67,6 +67,15 @@ import Observation
         updateActivity(force: true)
     }
 
+    /// 오래 끊긴 산책을 이어 걸을 때. 앱이 꺼져 있던 시간은 걸은 시간에 넣지 않는다.
+    func continueAfterBreak(_ s: WalkState) {
+        guard !s.isPaused else { return resumeUnfinished(s) }
+        state = s
+        record(.paused(at: s.lastEventAt))
+        record(.resumed(at: .now))
+        resumeUnfinished(state ?? s)
+    }
+
     /// 마지막 기록이 남은 시각에 끝난 것으로 본다.
     func closeUnfinished(_ s: WalkState) -> WalkState {
         var s = s

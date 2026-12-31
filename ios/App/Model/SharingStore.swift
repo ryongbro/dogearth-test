@@ -26,6 +26,13 @@ import Security
     @ObservationIgnored private var lastPoint: TrackPoint?
     @ObservationIgnored private var heartbeat: Task<Void, Never>?
     @ObservationIgnored private var nonce = ""
+    @ObservationIgnored private var isSending = false
+    @ObservationIgnored private var isStopping = false
+    /// 마지막으로 끈 공유. 끄라는 말이 서버에 닿기 전에 앱이 다시 켜져도 되살아나지 않게 기기에 남긴다.
+    @ObservationIgnored private var stoppedShare: UUID? {
+        get { UserDefaults.standard.string(forKey: "stoppedShare").flatMap(UUID.init) }
+        set { UserDefaults.standard.set(newValue?.uuidString, forKey: "stoppedShare") }
+    }
 
     init(service: (any SharingService)? = SharingStore.configuredService()) {
         self.service = service
@@ -104,7 +111,10 @@ import Security
     private func apply(_ me: Me) {
         self.me = me
         phase = me.member == nil ? .needsRegistration : .ready
-        share = me.share
+        if let s = me.share, s.id == stoppedShare {
+            share = nil
+            Task { await sendStop() }
+        } else { share = me.share }
     }
 
     // MARK: 친구
@@ -159,17 +169,26 @@ import Security
 
     /// 화면에서는 바로 끈 것으로 보인다. 연결이 없어 서버에 못 알렸으면 될 때까지 다시 보낸다.
     func stopSharing() async {
-        guard let service, share != nil else { return }
-        share = nil
+        guard let share else { return }
+        stoppedShare = share.id
+        self.share = nil
         heartbeat?.cancel()
         heartbeat = nil
+        await sendStop()
+    }
+
+    private func sendStop() async {
+        guard let service, !isStopping else { return }
+        isStopping = true
+        defer { isStopping = false }
         for wait in [0.0, 2, 5, 15, 30, 60, 120, 300] {
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            // 그사이 새로 공유를 시작했으면 그 공유까지 끄지 않는다.
             if share != nil { return }
             do {
                 try await service.stopShare()
                 return
-            } catch let e as SharingError where e.code != "offline" && e.code != "unexpected" { return } catch {}
+            } catch let e as SharingError where e == .unauthorized { return } catch {}
         }
         error = SharingError(code: "stop", hint: "서버에 공유 종료를 알리지 못했어요. 새 위치는 보내지 않고, 10분 안에 저절로 끝나요.")
     }
@@ -193,15 +212,22 @@ import Security
             return
         }
         let signal = ShareSignal.make(p, home: homeZone())
-        guard throttle.shouldSend(signal, at: now) else { return }
+        // 한 번에 하나만 보낸다. 늦게 도착한 옛 위치가 새 신호를 덮지 않게 한다.
+        guard !isSending, throttle.shouldSend(signal, at: now) else { return }
+        isSending = true
         Task {
-            do { self.share?.expiresAt = try await service.send(signal, accuracy: p.accuracy, share: share.id) } catch let e as SharingError {
-                if e.code == "share_ended", self.share?.id == share.id {
+            do {
+                let until = try await service.send(signal, accuracy: p.accuracy, share: share.id)
+                if self.share?.id == share.id { self.share?.expiresAt = until }
+            } catch {
+                if (error as? SharingError)?.code != "share_ended" { throttle.failed(at: .now) } else if self.share?.id == share.id {
                     self.share = nil
-                    self.heartbeat?.cancel()
-                    self.heartbeat = nil
+                    heartbeat?.cancel()
+                    heartbeat = nil
                 }
             }
+            isSending = false
+            if let latest = lastPoint, latest != p || self.share?.id != share.id { deliver(latest) }
         }
     }
 
@@ -229,6 +255,8 @@ import Security
         guard let service else { return }
         while !Task.isCancelled {
             if let found = try? await service.friendLocations() { locations = Dictionary(found.map { ($0.friendId, $0) }, uniquingKeysWith: { $1 }) }
+            // 연결이 끊긴 동안에도 끝난 공유의 위치는 지도에 남기지 않는다.
+            locations = locations.filter { $0.value.expiresAt > .now }
             try? await Task.sleep(for: .seconds(10))
         }
         locations = [:]

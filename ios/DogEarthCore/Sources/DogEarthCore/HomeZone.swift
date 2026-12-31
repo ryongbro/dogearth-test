@@ -48,10 +48,18 @@ public struct ShareThrottle: Sendable {
     public var maxInterval: TimeInterval = 60
     public var minMove = 15.0
     private var last: (signal: ShareSignal, at: Date)?
+    private var retryAt = Date.distantPast
 
     public init() {}
 
+    /// 보내지 못했으면 보낸 셈 치지 않고, 조금 뒤 지금 위치를 다시 보낸다.
+    public mutating func failed(at now: Date) {
+        last = nil
+        retryAt = now + minInterval
+    }
+
     public mutating func shouldSend(_ signal: ShareSignal, at now: Date) -> Bool {
+        guard now >= retryAt else { return false }
         guard let last else {
             self.last = (signal, now)
             return true

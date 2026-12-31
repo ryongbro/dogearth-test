@@ -49,9 +49,9 @@ struct RootView: View {
             app.sharing.pendingInvite = token
             app.tab = .friends
         }
-        .confirmationDialog("끝나지 않은 산책이 있어요", isPresented: .init(get: { app.unfinished != nil }, set: { _ in }), titleVisibility: .visible, presenting: app.unfinished) { _ in
-            Button("이어서 걷기") { app.continueUnfinished() }
-            Button("여기까지 저장") { app.settleUnfinished(keep: true) }
+        .confirmationDialog(app.unfinished?.isEnded == true ? "아직 저장하지 못한 산책이 있어요" : "끝나지 않은 산책이 있어요", isPresented: .init(get: { app.unfinished != nil }, set: { _ in }), titleVisibility: .visible, presenting: app.unfinished) { s in
+            if !s.isEnded { Button("이어서 걷기") { app.continueUnfinished() } }
+            Button(s.isEnded ? "다시 저장" : "여기까지 저장") { app.settleUnfinished(keep: true) }
             Button("지우기", role: .destructive) { app.settleUnfinished(keep: false) }
         } message: { s in
             Text("\(s.startedAt.formatted(date: .abbreviated, time: .shortened))에 시작해 \(Format.distanceText(s.distance)) 걸었어요.")

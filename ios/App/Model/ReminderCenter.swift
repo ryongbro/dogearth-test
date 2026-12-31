@@ -26,7 +26,10 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
 
     func schedule(_ reminders: [Reminder]) {
         // 끝내기를 잊은 산책의 알림은 남기고, 앞으로 한 달 치 산책 권유만 새로 짠다.
-        center.removePendingNotificationRequests(withIdentifiers: (0...31).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: .now).map(Self.id) })
+        let days = (0...31).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: .now).map(Self.id) }
+        center.removePendingNotificationRequests(withIdentifiers: days)
+        // 이미 온 오늘 알림도 앱을 열었거나 산책을 마쳤으면 할 일이 끝났다.
+        center.removeDeliveredNotifications(withIdentifiers: days)
         for r in reminders {
             let c = UNMutableNotificationContent()
             c.title = r.title
@@ -50,7 +53,10 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
         center.add(UNNotificationRequest(identifier: "still", content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 30 * 60, repeats: false)))
     }
 
-    func cancelRemindToEnd() { center.removePendingNotificationRequests(withIdentifiers: ["still"]) }
+    func cancelRemindToEnd() {
+        center.removePendingNotificationRequests(withIdentifiers: ["still"])
+        center.removeDeliveredNotifications(withIdentifiers: ["still"])
+    }
 
     nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let answer = Answer(rawValue: response.actionIdentifier) else { return }

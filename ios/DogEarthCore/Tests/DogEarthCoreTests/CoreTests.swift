@@ -188,6 +188,15 @@ func near(_ a: Double, _ b: Double, _ tol: Double) -> Bool { abs(a - b) <= tol }
         let sent = [(a, 0.0), (a, 30), (a, 60), (h, 61), (h, 100), (a, 65), (a, 72)].map { t.shouldSend($0.0, at: t0 + $0.1) }
         #expect(sent == [true, false, true, true, false, false, true])
     }
+
+    /// 집 근처에 들어섰다는 신호를 못 보냈으면 1분을 기다리지 않고 곧 다시 보낸다.
+    @Test func throttleRetriesAfterFailure() {
+        var t = ShareThrottle()
+        let h = ShareSignal.heartbeat(at: t0)
+        #expect(t.shouldSend(.position(seoul, at: t0), at: t0) && t.shouldSend(h, at: t0 + 1))
+        t.failed(at: t0 + 2)
+        #expect(!t.shouldSend(h, at: t0 + 5) && t.shouldSend(h, at: t0 + 12) && !t.shouldSend(h, at: t0 + 20))
+    }
 }
 
 @Suite struct DailyTests {
