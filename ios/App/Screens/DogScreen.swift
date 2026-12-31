@@ -306,7 +306,7 @@ private struct CareSection: View {
                     }
                     .buttonStyle(.quiet)
                 }
-                Button("이별했어요") { isSayingFarewell = true }.font(.footnote).foregroundStyle(Theme.muted).frame(minHeight: 44)
+                Button("이별했어요") { isSayingFarewell = true }.font(.footnote).buttonStyle(PlainTextButtonStyle(color: Theme.muted))
             } else {
                 Text("말해 줘서 고마워요. \(dog.name.with(.with))의 기록은 그대로 간직할게요. 알림은 모두 멈췄어요.").font(.subheadline)
                 Button("잘못 눌렀어요") {
@@ -315,7 +315,7 @@ private struct CareSection: View {
                     Task { await app.shareDogs() }
                     app.planReminders()
                 }
-                .font(.footnote).frame(minHeight: 44)
+                .font(.footnote).buttonStyle(.text)
             }
         }
         .sheet(isPresented: $isEditing) { NavigationStack { DogEditor(dog: dog) } }

@@ -162,6 +162,7 @@ import Security
         guard let service, share != nil else { return }
         share = nil
         heartbeat?.cancel()
+        heartbeat = nil
         for wait in [0.0, 2, 5, 15, 30, 60, 120, 300] {
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             if share != nil { return }
@@ -188,6 +189,7 @@ import Security
         guard now < share.expiresAt else {
             self.share = nil
             heartbeat?.cancel()
+            heartbeat = nil
             return
         }
         let signal = ShareSignal.make(p, home: homeZone())
@@ -197,14 +199,22 @@ import Security
                 if e.code == "share_ended", self.share?.id == share.id {
                     self.share = nil
                     self.heartbeat?.cancel()
+                    self.heartbeat = nil
                 }
             }
         }
     }
 
+    /// 앱이 꺼졌다 켜진 뒤 서버에 공유가 남아 있을 때. 걷는 중이면 이어 가고, 산책이 끝났으면 끈다.
+    func settle(isWalking: Bool) async {
+        guard share != nil else { return }
+        if !isWalking { await stopSharing() } else if heartbeat == nil { keepAlive() }
+    }
+
     /// 가만히 서 있어도 공유가 끊기지 않게 한다.
     private func keepAlive() {
         heartbeat?.cancel()
+        heartbeat = nil
         heartbeat = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))

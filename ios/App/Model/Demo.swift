@@ -90,21 +90,33 @@ extension Demo {
     }
 }
 
-/// 화면이 가장 오래 멈춘 시간을 적어 둔다. 화면 시험이 읽고, 읽을 때마다 새로 잰다.
+/// 화면이 가장 오래 멈춘 시간을 잰다. 누르면 그때까지의 값을 보여 주고 새로 잰다. 스스로 화면을 바꾸지 않아 시험을 늦추지 않는다.
 struct HangMeter: View {
-    @State private var worst = 0.0
-    @State private var last: Date?
+    private final class Clock: NSObject {
+        var worst = 0.0
+        private var last: CFTimeInterval?
+        override init() {
+            super.init()
+            CADisplayLink(target: self, selector: #selector(tick)).add(to: .main, forMode: .common)
+        }
+
+        @objc func tick(_ l: CADisplayLink) {
+            let now = CACurrentMediaTime()
+            if let last { worst = max(worst, now - last) }
+            last = now
+        }
+    }
+
+    @State private var clock = Clock()
+    @State private var shown = 0
 
     var body: some View {
-        TimelineView(.animation) { t in
-            Button("멈춤 \(Int(worst * 1000))") { worst = 0 }
-                .font(.caption2)
-                .accessibilityIdentifier("hang")
-                .onChange(of: t.date) {
-                    if let last { worst = max(worst, t.date.timeIntervalSince(last)) }
-                    last = t.date
-                }
+        Button("멈춤 \(shown)") {
+            shown = Int(clock.worst * 1000)
+            clock.worst = 0
         }
+        .font(.caption2)
+        .accessibilityIdentifier("hang")
     }
 }
 

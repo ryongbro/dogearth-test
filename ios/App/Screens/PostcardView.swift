@@ -187,11 +187,7 @@ private struct Choices: View {
                 ForEach(all, id: \.self) { m in
                     let isOn = chosen == m
                     Button(m) { chosen = isOn ? nil : m }
-                        .font(.subheadline.weight(isOn ? .semibold : .regular))
-                        .foregroundStyle(isOn ? Theme.pine : Theme.ink)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 44)
-                        .background(isOn ? Theme.brass : Theme.surface, in: .capsule)
+                        .buttonStyle(ChoiceButtonStyle(isOn: isOn))
                         .accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }

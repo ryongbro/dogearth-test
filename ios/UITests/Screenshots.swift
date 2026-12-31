@@ -237,8 +237,8 @@ nonisolated final class Screenshots: XCTestCase {
         let hang = app.buttons["hang"]
         func note(_ what: String) {
             sleep(3)
-            lines.append("\(what) \(hang.label)ms")
             hang.tap()
+            lines.append("\(what) \(hang.label)ms")
         }
         note("첫 화면")
         for tab in ["기록", "강아지", "친구", "산책", "기록"] {
@@ -252,7 +252,8 @@ nonisolated final class Screenshots: XCTestCase {
         app.buttons["한 해"].tap()
         sleep(4)
         shoot("80-year-poster")
-        lines.append("포스터 \(hang.exists ? hang.label : "-")ms")
+        app.buttons["닫기"].firstMatch.tap()
+        note("한 해 포스터")
         let list = XCTAttachment(string: lines.joined(separator: "\n"))
         list.name = "speed"
         list.lifetime = .keepAlways

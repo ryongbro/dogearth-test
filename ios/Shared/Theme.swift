@@ -60,6 +60,29 @@ struct QuietButtonStyle: ButtonStyle {
     }
 }
 
+/// 글자만 있는 단추. 글자 둘레 44pt까지 눌린다.
+struct PlainTextButtonStyle: ButtonStyle {
+    var color = Theme.trail
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.frame(minWidth: 44, minHeight: 44).contentShape(.rect).foregroundStyle(color).opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// 여럿 가운데 고르는 알약 모양 단추.
+struct ChoiceButtonStyle: ButtonStyle {
+    var isOn: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(isOn ? .semibold : .regular))
+            .foregroundStyle(isOn ? Theme.pine : Theme.ink)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(isOn ? Theme.brass : Theme.surface, in: .capsule)
+            .contentShape(.capsule)
+    }
+}
+
+extension ButtonStyle where Self == PlainTextButtonStyle { static var text: Self { .init() } }
 extension ButtonStyle where Self == LeadButtonStyle { static var lead: Self { .init() } }
 extension ButtonStyle where Self == QuietButtonStyle { static var quiet: Self { .init() } }
 

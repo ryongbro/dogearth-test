@@ -190,6 +190,7 @@ import SwiftUI
         await updateWidget()
         if let l = await recorder.currentLocation() { await weather.refresh(at: l) }
         await sharing.load()
+        Task { await sharing.settle(isWalking: recorder.state != nil) }
         await shareDogs()
     }
 

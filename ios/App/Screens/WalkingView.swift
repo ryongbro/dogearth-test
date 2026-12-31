@@ -51,11 +51,8 @@ struct WalkingView: View {
                         isFollowing = true
                         follow(s.latest)
                     }
-                    .labelStyle(.iconOnly)
-                    .font(.title3)
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 48, height: 48)
-                    .background(Theme.surface, in: .circle)
+                    .labelStyle(RoundIconStyle())
+                    .buttonStyle(.plain)
                     .padding(12)
                 }
             }
@@ -105,7 +102,7 @@ struct WalkingView: View {
         HStack {
             Text(text).font(.subheadline)
             Spacer()
-            if let action { Button(action, action: run).font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
+            if let action { Button(action, action: run).font(.subheadline.weight(.semibold)).buttonStyle(.text) }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -137,7 +134,7 @@ struct WalkingView: View {
                         undoable = nil
                     }
                     .font(.subheadline.weight(.semibold))
-                    .frame(minHeight: 44)
+                    .buttonStyle(.text)
                 }
                 .task(id: m.id) {
                     try? await Task.sleep(for: .seconds(6))
@@ -203,6 +200,12 @@ struct WalkingView: View {
     private var shareButton: some View {
         let isOn = app.sharing.share != nil
         return Button { showShare = true } label: { PanelIcon(title: isOn ? "공유 중" : "위치 공유", icon: isOn ? "location.fill" : "location", isOn: isOn) }.buttonStyle(.plain)
+    }
+}
+
+private struct RoundIconStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.icon.font(.title3).foregroundStyle(Theme.ink).frame(width: 48, height: 48).background(Theme.surface, in: .circle).contentShape(.circle)
     }
 }
 

@@ -63,7 +63,7 @@ struct RecordsView: View {
             Text(days == 0 ? "이 달의 길은 아직 비어 있어요." : "\(days)일 함께 걸었어요. 모두 \(Format.distanceText(mine.reduce(0) { $0 + $1.distance }))예요.")
                 .font(.subheadline).foregroundStyle(Theme.muted)
             if mine.contains(where: \.hasRoute) {
-                Button("한 장으로 모아 보기") { showPoster = true }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.trail).frame(minHeight: 44)
+                Button("한 장으로 모아 보기") { showPoster = true }.font(.subheadline.weight(.semibold)).buttonStyle(.text)
             }
         }
         .sheet(isPresented: $showPoster) { PosterView(month: month, walks: walks.filter { cal.isDate($0.startedAt, equalTo: month, toGranularity: .year) }) }
@@ -123,7 +123,7 @@ struct RecordsView: View {
                 canUndoDelete = false
             }
             .fontWeight(.semibold)
-            .frame(minHeight: 44)
+            .buttonStyle(.text)
         }
         .padding(.horizontal, 20)
         .background(Theme.surface, in: .capsule)
