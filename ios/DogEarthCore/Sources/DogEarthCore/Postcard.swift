@@ -52,6 +52,9 @@ public struct Postcard: Hashable, Sendable {
         } else if f.walkNumber % 50 == 0 {
             title = "\(f.walkNumber)번째 산책"
             body = "어느새 \(name.with(.with)) \(f.walkNumber)번을 걸었어요."
+        } else if calendar.component(.month, from: f.startedAt) == 1, calendar.component(.day, from: f.startedAt) == 1 {
+            title = "새해 첫날 산책"
+            body = "\(calendar.component(.year, from: f.startedAt))년도 \(name.with(.with)) 걸으며 시작했어요."
         } else if f.isSnowing {
             title = "눈 내린 \(when)"
             body = "하얀 길에 \(name.with(.with)) 발자국을 남겼어요."

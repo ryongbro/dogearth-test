@@ -198,4 +198,64 @@ nonisolated final class Screenshots: XCTestCase {
         list.lifetime = .keepAlways
         add(list)
     }
+
+    /// 앱이 갑자기 꺼져도 산책이 이어지고, 오래전에 끊긴 산책은 물어보고 저장한다.
+    @MainActor func testWalkSurvivesQuitting() {
+        stroll(0..<1)
+        let app = launch()
+        XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 20))
+        app.buttons["start-walk"].tap()
+        allowLocation()
+        XCTAssert(app.buttons["end-walk"].waitForExistence(timeout: 10))
+        stroll(0..<5)
+        app.terminate()
+        let again = launch("-keep")
+        XCTAssert(again.buttons["end-walk"].waitForExistence(timeout: 20), "다시 켜면 산책 중이어야 한다")
+        sleep(3)
+        shoot("70-resumed")
+        again.buttons["end-walk"].tap()
+        again.buttons["산책 끝내기"].firstMatch.tap()
+        XCTAssert(again.buttons["keep-postcard"].waitForExistence(timeout: 10))
+        again.terminate()
+
+        let stale = launch("-stale")
+        XCTAssert(stale.staticTexts["끝나지 않은 산책이 있어요"].waitForExistence(timeout: 20))
+        shoot("71-stale")
+        stale.buttons["여기까지 저장"].firstMatch.tap()
+        XCTAssert(stale.buttons["keep-postcard"].waitForExistence(timeout: 10))
+        sleep(1)
+        shoot("72-stale-postcard")
+    }
+
+    /// 산책 1,000번이 쌓인 뒤에도 화면이 멈칫하지 않는지 잰다.
+    @MainActor func testThreeYearsOfWalks() {
+        launch("-heavy").terminate()
+        let app = launch("-heavy", "-keep")
+        let began = Date.now
+        XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 60))
+        var lines = ["첫 화면까지 \(Int(Date.now.timeIntervalSince(began) * 1000))ms"]
+        let hang = app.buttons["hang"]
+        func note(_ what: String) {
+            sleep(3)
+            lines.append("\(what) \(hang.label)ms")
+            hang.tap()
+        }
+        note("첫 화면")
+        for tab in ["기록", "강아지", "친구", "산책", "기록"] {
+            app.tabBars.buttons[tab].tap()
+            note(tab)
+        }
+        app.buttons["이전 달"].tap()
+        note("이전 달")
+        app.buttons["한 장으로 모아 보기"].tap()
+        sleep(2)
+        app.buttons["한 해"].tap()
+        sleep(4)
+        shoot("80-year-poster")
+        lines.append("포스터 \(hang.exists ? hang.label : "-")ms")
+        let list = XCTAttachment(string: lines.joined(separator: "\n"))
+        list.name = "speed"
+        list.lifetime = .keepAlways
+        add(list)
+    }
 }

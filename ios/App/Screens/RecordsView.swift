@@ -66,7 +66,7 @@ struct RecordsView: View {
                 Button("한 장으로 모아 보기") { showPoster = true }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.trail).frame(minHeight: 44)
             }
         }
-        .sheet(isPresented: $showPoster) { MonthPosterView(month: month, walks: mine) }
+        .sheet(isPresented: $showPoster) { PosterView(month: month, walks: walks.filter { cal.isDate($0.startedAt, equalTo: month, toGranularity: .year) }) }
     }
 
     private func move(_ n: Int) {

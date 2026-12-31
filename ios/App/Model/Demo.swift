@@ -2,7 +2,7 @@
 import DogEarthCore
 import Foundation
 import SwiftData
-import UIKit
+import SwiftUI
 
 /// 화면 시험용 예시. 배포용 앱에는 들어가지 않는다. 위치는 서울숲 둘레이고 사람과 강아지는 지어낸 것이다.
 enum Demo {
@@ -11,15 +11,28 @@ enum Demo {
         let defaults = UserDefaults(suiteName: "demo")!
         defaults.removePersistentDomain(forName: "demo")
         defaults.set("아빠", forKey: "ownerCall")
-        let container = try! ModelContainer(for: DogEarthApp.schema, configurations: ModelConfiguration(schema: DogEarthApp.schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        // 3년 치 기록은 실제처럼 파일에 두고 잰다. 처음 한 번 만들어 두고 다시 켤 때 읽는다.
+        let heavy = URL.temporaryDirectory.appendingPathComponent("heavy.store")
+        let isHeavy = args.contains("-heavy"), isFilled = isHeavy && FileManager.default.fileExists(atPath: heavy.path)
+        let config = isHeavy ? ModelConfiguration(schema: DogEarthApp.schema, url: heavy, cloudKitDatabase: .none)
+            : ModelConfiguration(schema: DogEarthApp.schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        let container = try! ModelContainer(for: DogEarthApp.schema, configurations: config)
         let context = container.mainContext
-        if !args.contains("-empty") { fill(context) }
+        if !args.contains("-empty"), !isFilled { fill(context, days: isHeavy ? Array((1...1000).reversed()) : [38, 36, 33, 31, 30, 27, 25, 24, 21, 19, 17, 16, 13, 11, 10, 8, 6, 5, 3, 2, 1]) }
         if args.contains("-farewell") { (try? context.fetch(FetchDescriptor<Dog>()))?.forEach { $0.farewellAt = .now - 86400 } }
         // 앞 시험에서 끝내지 않은 산책이 이어지지 않게 한다.
         let folder = URL.temporaryDirectory.appendingPathComponent("demo", isDirectory: true)
-        try? FileManager.default.removeItem(at: folder)
+        if !args.contains("-keep") { try? FileManager.default.removeItem(at: folder) }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let recorder = WalkRecorder(journalURL: folder.appendingPathComponent("walk.jsonl"))
+        let file = folder.appendingPathComponent("walk.jsonl")
+        if args.contains("-stale") {
+            // 두 시간 전에 끊긴 산책.
+            let start = Date.now - 7200, journal = WalkJournal(url: file)
+            let dogs = ((try? context.fetch(FetchDescriptor<Dog>())) ?? []).map(\.id)
+            try? journal.begin(.started(id: UUID(), at: start, dogIDs: dogs))
+            for i in 0..<60 { try? journal.append(.point(TrackPoint(at: start + Double(i) * 10, coordinate: Coordinate(lat: 37.5444, lng: 127.0374).moved(bearing: Double(i) * 3, meters: 200), accuracy: 5))) }
+        }
+        let recorder = WalkRecorder(journalURL: file)
         let model = AppModel(container: container, preferences: Preferences(defaults: defaults, directory: .temporaryDirectory), sharing: SharingStore(service: DemoSharing()), recorder: recorder)
         let raining = args.contains("-rain")
         let snowing = args.contains("-snow")
@@ -30,7 +43,7 @@ enum Demo {
         return model
     }
 
-    private static func fill(_ context: ModelContext) {
+    private static func fill(_ context: ModelContext, days: [Int]) {
         let cal = Calendar.current, now = Date.now
         let dog = Dog(name: "위스키", breedID: "husky", birthday: cal.date(byAdding: .month, value: -52, to: now)!, isBirthdayEstimated: false, isMale: true, coatIndex: 1)
         dog.tailRest = Dog.lowTail
@@ -39,7 +52,7 @@ enum Demo {
         context.insert(dog)
         let center = Coordinate(lat: 37.5444, lng: 127.0374)
         var number = 0
-        for ago in [38, 36, 33, 31, 30, 27, 25, 24, 21, 19, 17, 16, 13, 11, 10, 8, 6, 5, 3, 2, 1] {
+        for ago in days {
             number += 1
             let start = cal.date(bySettingHour: 18, minute: number * 7 % 60, second: 0, of: cal.date(byAdding: .day, value: -ago, to: now)!)!
             let id = UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", number))!
@@ -73,6 +86,24 @@ extension Demo {
                 UIColor(hue: (i == 0 ? 0.08 : 0.4) + hue, saturation: 0.18 + Double(i) * 0.1, brightness: 0.86 - Double(i) * 0.17, alpha: 1).setFill()
                 if i == 0 { c.fill(CGRect(origin: .zero, size: size)) } else { c.cgContext.fillEllipse(in: CGRect(x: -500 + (n * 97 + i * 260) % 500, y: y, width: 1900, height: 1400)) }
             }
+        }
+    }
+}
+
+/// 화면이 가장 오래 멈춘 시간을 적어 둔다. 화면 시험이 읽고, 읽을 때마다 새로 잰다.
+struct HangMeter: View {
+    @State private var worst = 0.0
+    @State private var last: Date?
+
+    var body: some View {
+        TimelineView(.animation) { t in
+            Button("멈춤 \(Int(worst * 1000))") { worst = 0 }
+                .font(.caption2)
+                .accessibilityIdentifier("hang")
+                .onChange(of: t.date) {
+                    if let last { worst = max(worst, t.date.timeIntervalSince(last)) }
+                    last = t.date
+                }
         }
     }
 }

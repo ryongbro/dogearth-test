@@ -57,6 +57,8 @@ public struct Greeting: Hashable, Sendable {
             (hello, next) = (time, "오늘은 옆에서 푹 쉴래요.")
         } else if c.isBirthday {
             (hello, next) = ("오늘 제 생일이에요.", walkedToday ? "같이 걸어서 더 좋았어요." : "좋아하는 길로 가 볼까요?")
+        } else if !walkedToday, calendar.component(.month, from: now) == 1, calendar.component(.day, from: now) == 1 {
+            (hello, next) = ("\(call)새해 복 많이 받아요.", isNight ? "올해도 옆에 있을게요." : "올해 첫 산책은 어디로 갈까요?")
         } else if walkedToday {
             (hello, next) = ("오늘 산책, 참 좋았어요.", c.distanceToday >= 50 ? "\(Format.distanceText(c.distanceToday))를 같이 걸었어요." : "이제 같이 쉬어요.")
         } else if isNight {

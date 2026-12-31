@@ -25,6 +25,16 @@ import FoundationNetworking
         #expect(hello(-15).contains("너무 추워요"))
     }
 
+    @Test func newYear() {
+        let day = utc.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 10))!
+        #expect(greet("아빠", at: day).hello == "아빠, 새해 복 많이 받아요.")
+        #expect(greet(at: day) { $0.lastWalkEndedAt = day - 600 }.hello == "오늘 산책, 참 좋았어요.")
+        #expect(greet(at: day) { $0.isResting = true }.next.contains("쉴래요"))
+        #expect(!greet(at: day) { $0.isFarewell = true }.hello.contains("새해"))
+        let card = Postcard(.init(walkID: UUID(), dogName: "위스키", startedAt: day, distance: 900, elapsed: 1200, walkNumber: 9, isSnowing: true), calendar: utc)
+        #expect(card.title == "새해 첫날 산책" && card.body == "2027년도 위스키와 걸으며 시작했어요.")
+    }
+
     @Test func staysQuietAfterFarewell() {
         let g = greet("아빠") { $0.isFarewell = true; $0.isBirthday = true; $0.isFirstDay = true }
         #expect(g.hello == "위스키와 걸은 길, 여기 그대로 있어요." && !g.next.contains("갈까요"))
