@@ -27,6 +27,15 @@ import UniformTypeIdentifiers
             if let dir { let u = dir.appendingPathComponent(name + ".png") as CFURL, d = try #require(CGImageDestinationCreateWithURL(u, UTType.png.identifier as CFString, 1, nil)); CGImageDestinationAddImage(d, img, nil); #expect(CGImageDestinationFinalize(d)) }
         }
     }
+    /// 그리기 준비는 한 번만 하고, 여러 마리를 한꺼번에 그려도 같은 그림이 나온다
+    @Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil)) func sharesOneKit() async throws {
+        DogView.prepare(breed: "jindo", months: 6); let a = try #require(await DogKit.load()), b = try #require(await DogKit.load()); #expect(a === b)
+        let pics = await withTaskGroup(of: Data?.self) { g in
+            for _ in 0..<4 { g.addTask { await DogSnapshot.image(breed: "jindo", months: 6, move: .sit, after: 1, width: 240, height: 200)?.dataProvider?.data as Data? } }
+            return await g.reduce(into: [Data?]()) { $0.append($1) }
+        }
+        #expect(pics.count == 4 && pics.allSatisfy { $0 != nil && $0 == pics[0] })
+    }
     /// 60분의 1초 안에 계산이 끝나는지(최적화 없이 재므로 넉넉한 기준)
     @Test func fastEnough() { let d = Dog(breed: "husky", months: 36); d.set(move: .trot); let t = Date(); for _ in 0..<600 { d.step(1.0 / 60) }; #expect(Date().timeIntervalSince(t) / 600 < 0.008) }
 }

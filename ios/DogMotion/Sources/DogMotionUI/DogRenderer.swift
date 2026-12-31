@@ -14,6 +14,30 @@ public struct DogCamera: Equatable, Sendable {
     public static let map = DogCamera(yaw: 0, pitch: 0.85, zoom: 0.8)
 }
 
+/// 셰이더와 공용 도형. 만드는 데 시간이 걸려 앱에서 한 번만 만들고 모든 강아지가 나눠 쓴다.
+/// 만든 뒤에는 바뀌지 않아 여러 스레드에서 함께 써도 된다.
+final class DogKit: @unchecked Sendable {
+    let device: MTLDevice, queue: MTLCommandQueue, fur, hair, part, ground: MTLRenderPipelineState, solidDepth, softDepth, noDepth: MTLDepthStencilState, ball, lid: GPUShape
+    /// 처음 부를 때 메인 스레드 밖에서 시작한다. 견종 수치도 이때 함께 읽어 둔다
+    private static let making = Task.detached(priority: .userInitiated) { () -> DogKit? in
+        _ = DogCatalog.breeds; guard let d = MTLCreateSystemDefaultDevice() else { return nil }; return DogKit(device: d)
+    }
+    static func load() async -> DogKit? { await making.value }
+
+    private init?(device: MTLDevice) {
+        guard let q = device.makeCommandQueue(), let lib = try? device.makeLibrary(source: dogShaderSource, options: nil), let b = GPUShape(device, .sphere()), let l = GPUShape(device, .cap()) else { return nil }
+        func pipe(_ v: String, _ f: String, blend: Bool = false) -> MTLRenderPipelineState? {
+            let d = MTLRenderPipelineDescriptor(); d.vertexFunction = lib.makeFunction(name: v); d.fragmentFunction = lib.makeFunction(name: f); d.rasterSampleCount = DogRenderer.samples; d.depthAttachmentPixelFormat = DogRenderer.depth
+            let c = d.colorAttachments[0]!; c.pixelFormat = DogRenderer.format
+            if blend { c.isBlendingEnabled = true; c.sourceRGBBlendFactor = .one; c.sourceAlphaBlendFactor = .one; c.destinationRGBBlendFactor = .oneMinusSourceAlpha; c.destinationAlphaBlendFactor = .oneMinusSourceAlpha }
+            return try? device.makeRenderPipelineState(descriptor: d)
+        }
+        func depthState(_ test: Bool, write: Bool) -> MTLDepthStencilState? { let d = MTLDepthStencilDescriptor(); d.depthCompareFunction = test ? .less : .always; d.isDepthWriteEnabled = write; return device.makeDepthStencilState(descriptor: d) }
+        guard let f = pipe("furVertex", "furFragment"), let h = pipe("furVertex", "furFragment", blend: true), let p = pipe("partVertex", "partFragment"), let g = pipe("groundVertex", "groundFragment", blend: true), let on = depthState(true, write: true), let half = depthState(true, write: false), let off = depthState(false, write: false) else { return nil }
+        self.device = device; queue = q; fur = f; hair = h; part = p; ground = g; solidDepth = on; softDepth = half; noDepth = off; ball = b; lid = l
+    }
+}
+
 /// 강아지 한 마리의 계산과 그리기를 맡는다. 화면 밖 그림(위젯, 기록 카드)에도 같은 코드를 쓴다.
 final class DogRenderer {
     static let format = MTLPixelFormat.bgra8Unorm_srgb, depth = MTLPixelFormat.depth32Float, samples = 4
@@ -22,25 +46,17 @@ final class DogRenderer {
     private struct Fur { let pos, nor, col, ji, jw, idx: MTLBuffer, count: Int }
     private struct Skin { let body: Fur, band: Fur?, ears: [Fur], unbind: [simd_float4x4], look: DogMesh.Look }
 
-    let device: MTLDevice, queue: MTLCommandQueue
-    private let fur, hair, part, ground: MTLRenderPipelineState, solidDepth, softDepth, noDepth: MTLDepthStencilState, ball, lid: GPUShape
+    private let kit: DogKit
+    var device: MTLDevice { kit.device }
+    var queue: MTLCommandQueue { kit.queue }
+    private var ball: GPUShape { kit.ball }
+    private var lid: GPUShape { kit.lid }
     private var skin: Skin?, strap: (color: String, buffer: MTLBuffer)?, wide = 0.0, target: V3?, blink = 2.0, deep = 0.5, drops: [(p: V3, v: Double, age: Double, a: Float)] = [], colors: [String: SIMD3<Float>] = [:]
     let dog: Dog
     var camera = DogCamera(), collar: String? = "#c8202b", onEvent: ((DogEvent) -> Void)?
     var isReady: Bool { skin != nil }
 
-    init?(device: MTLDevice, dog: Dog) {
-        guard let q = device.makeCommandQueue(), let lib = try? device.makeLibrary(source: dogShaderSource, options: nil), let b = GPUShape(device, .sphere()), let l = GPUShape(device, .cap()) else { return nil }
-        func pipe(_ v: String, _ f: String, blend: Bool = false) -> MTLRenderPipelineState? {
-            let d = MTLRenderPipelineDescriptor(); d.vertexFunction = lib.makeFunction(name: v); d.fragmentFunction = lib.makeFunction(name: f); d.rasterSampleCount = Self.samples; d.depthAttachmentPixelFormat = Self.depth
-            let c = d.colorAttachments[0]!; c.pixelFormat = Self.format
-            if blend { c.isBlendingEnabled = true; c.sourceRGBBlendFactor = .one; c.sourceAlphaBlendFactor = .one; c.destinationRGBBlendFactor = .oneMinusSourceAlpha; c.destinationAlphaBlendFactor = .oneMinusSourceAlpha }
-            return try? device.makeRenderPipelineState(descriptor: d)
-        }
-        func depthState(_ test: Bool, write: Bool) -> MTLDepthStencilState? { let d = MTLDepthStencilDescriptor(); d.depthCompareFunction = test ? .less : .always; d.isDepthWriteEnabled = write; return device.makeDepthStencilState(descriptor: d) }
-        guard let f = pipe("furVertex", "furFragment"), let h = pipe("furVertex", "furFragment", blend: true), let p = pipe("partVertex", "partFragment"), let g = pipe("groundVertex", "groundFragment", blend: true), let on = depthState(true, write: true), let half = depthState(true, write: false), let off = depthState(false, write: false) else { return nil }
-        self.device = device; queue = q; fur = f; hair = h; part = p; ground = g; solidDepth = on; softDepth = half; noDepth = off; ball = b; lid = l; self.dog = dog
-    }
+    init(kit: DogKit, dog: Dog) { self.kit = kit; self.dog = dog }
 
     /// 새 겉모습으로 바꾼다. 하던 동작은 이어진다
     func use(_ m: DogMesh) {
@@ -87,13 +103,13 @@ final class DogRenderer {
         var blob = o.toes.map { p in SIMD4<Float>(Float(p.x - O.x - 0.03 * H), Float(p.z - O.z), Float(H * 0.075), Float(0.42 * exp(-p.y / (0.09 * H)))) }
         let low = Float(min(1, 0.42 * H / max(min(o.hip.y, o.pivot.y), 0.1 * H)))
         blob.append(SIMD4(Float(o.hip.x - O.x), Float(o.hip.z - O.z), Float(H) * 0.2, 0.16 + 0.24 * low)); blob.append(SIMD4(Float(o.pivot.x - O.x), Float(o.pivot.z - O.z), 0, 0)); blob.append(SIMD4(Float(H) * 2.2, 0, 0, 0))
-        enc.setRenderPipelineState(ground); enc.setDepthStencilState(noDepth); enc.setVertexBytes(blob, length: 112, index: 6); enc.setFragmentBytes(blob, length: 112, index: 0)
+        enc.setRenderPipelineState(kit.ground); enc.setDepthStencilState(kit.noDepth); enc.setVertexBytes(blob, length: 112, index: 6); enc.setFragmentBytes(blob, length: 112, index: 0)
         enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
 
         // 몸과 털
         var bones = zip(o.bones, s.unbind).map { simd_float4x4($0.B, $0.p, O) * $1 }
         if bones.count > 2 { let c = SIMD3<Float>(1, 1 + Float(o.breath) * 0.006, 1 + Float(o.breath) * 0.014); bones[2] = simd_float4x4(o.bones[2].B, o.bones[2].p, O) * .scale(c.x, c.y, c.z) * s.unbind[2] }
-        enc.setRenderPipelineState(fur); enc.setDepthStencilState(solidDepth); enc.setFragmentBytes(&f, length: MemoryLayout<Frame>.stride, index: 0)
+        enc.setRenderPipelineState(kit.fur); enc.setDepthStencilState(kit.solidDepth); enc.setFragmentBytes(&f, length: MemoryLayout<Frame>.stride, index: 0)
         var coats: [(Fur, [simd_float4x4], Int)] = [(s.body, bones, layers)]
         let head = o.bones.first { $0.name == "head" }.map { simd_float4x4($0.B, $0.p, O) } ?? matrix_identity_float4x4
         for (i, e) in s.ears.enumerated() where i < o.ears.count {
@@ -109,9 +125,9 @@ final class DogRenderer {
             if strap?.color != c { strap = device.make([SIMD4<Float>](repeating: SIMD4(color(c), 0), count: s.look.band.positions.count)).map { (color: c, buffer: $0) } }
             if let k = strap { coat(enc, Fur(pos: b.pos, nor: b.nor, col: k.buffer, ji: b.ji, jw: b.jw, idx: b.idx, count: b.count), bones, 0..<1) }
         }
-        enc.setRenderPipelineState(part); face(enc, s, o, O); extras(enc, o, O)
+        enc.setRenderPipelineState(kit.part); face(enc, s, o, O); extras(enc, o, O)
         // 털은 불투명한 것을 모두 그린 뒤 안쪽 겹부터 반투명하게 덧칠한다
-        enc.setRenderPipelineState(hair); enc.setDepthStencilState(softDepth); for c in coats { coat(enc, c.0, c.1, 1..<(c.2 + 1)) }
+        enc.setRenderPipelineState(kit.hair); enc.setDepthStencilState(kit.softDepth); for c in coats { coat(enc, c.0, c.1, 1..<(c.2 + 1)) }
     }
 
     /// 코끝부터 꼬리 끝까지 화면 안에 들어오는 거리. 달리며 몸이 늘어나면 바로 물러나고 천천히 돌아온다
