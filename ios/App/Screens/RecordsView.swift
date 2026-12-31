@@ -7,32 +7,25 @@ import SwiftUI
 struct RecordsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
-    @Query(sort: \Walk.startedAt, order: .reverse) private var walks: [Walk]
-    @Query(sort: \CareNote.date, order: .reverse) private var notes: [CareNote]
     @State private var month = Date.now
     @State private var day = Calendar.current.startOfDay(for: .now)
     @State private var isAddingWalk = false
     @State private var isAddingNote = false
     @State private var canUndoDelete = false
-    @State private var showPoster = false
-
-    private let cal = Calendar.current
+    @State private var memory: (walk: Walk, label: String)?
 
     var body: some View {
-        let byDay = Dictionary(grouping: walks) { cal.startOfDay(for: $0.startedAt) }
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    if let m = Memory.pick(walks.map(\.startedAt), now: .now, calendar: cal) {
-                        NavigationLink(value: walks[m.index]) { MemoryRow(walk: walks[m.index], label: m.label) }.buttonStyle(.plain)
+                    if let memory {
+                        NavigationLink(value: memory.walk) { MemoryRow(walk: memory.walk, label: memory.label) }.buttonStyle(.plain)
                     }
-                    monthHeader
-                    MonthView(grid: MonthGrid(containing: month, calendar: cal), walks: byDay, notes: Set(notes.map { cal.startOfDay(for: $0.date) }), selected: $day)
-                    Divider()
-                    dayList(byDay[day] ?? [])
+                    MonthSection(month: $month, day: $day)
                 }
                 .padding(20)
             }
+            .onAppear(perform: remember)
             .background(Theme.ground)
             .navigationTitle("기록")
             .toolbar {
@@ -49,9 +42,86 @@ struct RecordsView: View {
         }
     }
 
+    private func delete(_ w: Walk) {
+        if memory?.walk.id == w.id { memory = nil }
+        context.undoManager = context.undoManager ?? UndoManager()
+        context.undoManager?.beginUndoGrouping()
+        context.delete(w)
+        context.undoManager?.endUndoGrouping()
+        canUndoDelete = true
+    }
+
+    /// 지운 산책은 이 줄이 사라질 때까지 되돌릴 수 있다.
+    private var undoBar: some View {
+        HStack {
+            Text("산책을 지웠어요.")
+            Spacer()
+            Button("되돌리기") {
+                context.undoManager?.undo()
+                app.commit()
+                remember()
+                canUndoDelete = false
+            }
+            .fontWeight(.semibold)
+            .buttonStyle(.text)
+        }
+        .padding(.horizontal, 20)
+        .background(Theme.surface, in: .capsule)
+        .padding()
+        .task {
+            try? await Task.sleep(for: .seconds(8))
+            app.commit()
+            app.planReminders()
+            canUndoDelete = false
+        }
+    }
+
+    /// 오늘과 같은 날의 지난 산책 가운데 가장 오래된 것.
+    private func remember() {
+        var earliest = FetchDescriptor<Walk>(sortBy: [SortDescriptor(\.startedAt)])
+        earliest.fetchLimit = 1
+        memory = app.fetch(earliest).first.flatMap { first in
+            for (day, label) in Memory.days(since: first.startedAt, now: .now, calendar: .current) {
+                let start = day.start, end = day.end
+                var d = FetchDescriptor<Walk>(predicate: #Predicate { $0.startedAt >= start && $0.startedAt < end }, sortBy: [SortDescriptor(\.startedAt)])
+                d.fetchLimit = 1
+                if let w = app.fetch(d).first { return (w, label) }
+            }
+            return nil
+        }
+    }
+}
+
+/// 한 달의 달력과 고른 날의 기록. 그 달의 기록만 읽으므로 몇 년 치가 쌓여도 느려지지 않는다.
+private struct MonthSection: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+    @Query private var walks: [Walk]
+    @Query private var notes: [CareNote]
+    @Binding var month: Date
+    @Binding var day: Date
+    @State private var showPoster = false
+    private let cal = Calendar.current
+
+    init(month: Binding<Date>, day: Binding<Date>) {
+        _month = month
+        _day = day
+        let span = Calendar.current.dateInterval(of: .month, for: month.wrappedValue) ?? DateInterval(start: month.wrappedValue, duration: 0)
+        let start = span.start, end = span.end
+        _walks = Query(filter: #Predicate<Walk> { $0.startedAt >= start && $0.startedAt < end }, sort: \.startedAt, order: .reverse)
+        _notes = Query(filter: #Predicate<CareNote> { $0.date >= start && $0.date < end }, sort: \.date, order: .reverse)
+    }
+
+    var body: some View {
+        let byDay = Dictionary(grouping: walks) { cal.startOfDay(for: $0.startedAt) }
+        monthHeader
+        MonthView(grid: MonthGrid(containing: month, calendar: cal), walks: byDay, notes: Set(notes.map { cal.startOfDay(for: $0.date) }), selected: $day)
+        Divider()
+        dayList(byDay[day] ?? [])
+    }
+
     private var monthHeader: some View {
-        let mine = walks.filter { cal.isDate($0.startedAt, equalTo: month, toGranularity: .month) }
-        let days = Set(mine.map { cal.startOfDay(for: $0.startedAt) }).count
+        let days = Set(walks.map { cal.startOfDay(for: $0.startedAt) }).count
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(month.formatted(.dateTime.year().month(.wide))).font(.title2.weight(.semibold))
@@ -60,13 +130,13 @@ struct RecordsView: View {
                 Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }.accessibilityLabel("다음 달")
                     .disabled(cal.isDate(month, equalTo: .now, toGranularity: .month))
             }
-            Text(days == 0 ? "이 달의 길은 아직 비어 있어요." : "\(days)일 함께 걸었어요. 모두 \(Format.distanceText(mine.reduce(0) { $0 + $1.distance }))예요.")
+            Text(days == 0 ? "이 달의 길은 아직 비어 있어요." : "\(days)일 함께 걸었어요. 모두 \(Format.distanceText(walks.reduce(0) { $0 + $1.distance }))예요.")
                 .font(.subheadline).foregroundStyle(Theme.muted)
-            if mine.contains(where: \.hasRoute) {
+            if walks.contains(where: \.hasRoute) {
                 Button("한 장으로 모아 보기") { showPoster = true }.font(.subheadline.weight(.semibold)).buttonStyle(.text)
             }
         }
-        .sheet(isPresented: $showPoster) { PosterView(month: month, walks: walks.filter { cal.isDate($0.startedAt, equalTo: month, toGranularity: .year) }) }
+        .sheet(isPresented: $showPoster) { PosterView(month: month) }
     }
 
     private func move(_ n: Int) {
@@ -99,41 +169,9 @@ struct RecordsView: View {
         }
     }
 
-    private func delete(_ w: Walk) {
-        context.undoManager = context.undoManager ?? UndoManager()
-        context.undoManager?.beginUndoGrouping()
-        context.delete(w)
-        context.undoManager?.endUndoGrouping()
-        canUndoDelete = true
-    }
-
     private func deleteNote(_ n: CareNote) {
         context.delete(n)
         app.commit()
-    }
-
-    /// 지운 산책은 이 줄이 사라질 때까지 되돌릴 수 있다.
-    private var undoBar: some View {
-        HStack {
-            Text("산책을 지웠어요.")
-            Spacer()
-            Button("되돌리기") {
-                context.undoManager?.undo()
-                app.commit()
-                canUndoDelete = false
-            }
-            .fontWeight(.semibold)
-            .buttonStyle(.text)
-        }
-        .padding(.horizontal, 20)
-        .background(Theme.surface, in: .capsule)
-        .padding()
-        .task {
-            try? await Task.sleep(for: .seconds(8))
-            app.commit()
-            app.planReminders()
-            canUndoDelete = false
-        }
     }
 }
 

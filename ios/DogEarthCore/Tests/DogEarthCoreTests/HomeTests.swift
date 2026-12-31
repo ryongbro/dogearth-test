@@ -171,12 +171,11 @@ let freshToken = #"{"access_token":"new","refresh_token":"r2","expires_in":3600,
     func d(_ y: Int, _ m: Int, _ day: Int) -> Date { utc.date(from: DateComponents(year: y, month: m, day: day, hour: 18))! }
 
     @Test func recallsTheOldestSameDay() {
-        let now = d(2028, 12, 30)
-        let found = Memory.pick([d(2028, 12, 30), d(2028, 11, 30), d(2027, 12, 30), d(2026, 12, 30)], now: now, calendar: utc)
-        #expect(found?.index == 3 && found?.label == "2년 전 오늘")
-        #expect(Memory.pick([d(2028, 12, 30), d(2028, 11, 30)], now: now, calendar: utc)?.label == "한 달 전 오늘")
-        #expect(Memory.pick([d(2028, 12, 30)], now: now, calendar: utc) == nil)
-        #expect(Memory.pick([d(2028, 11, 30)], now: d(2028, 12, 31), calendar: utc) == nil)
+        let days = Memory.days(since: d(2026, 12, 1), now: d(2028, 12, 30), calendar: utc)
+        #expect(days.map(\.label) == ["2년 전 오늘", "1년 전 오늘", "한 달 전 오늘"])
+        #expect(days[0].day.contains(d(2026, 12, 30)) && days[2].day.contains(d(2028, 11, 30)))
+        #expect(Memory.days(since: d(2028, 12, 1), now: d(2028, 12, 31), calendar: utc).isEmpty)
+        #expect(Memory.days(since: d(2024, 1, 1), now: d(2028, 2, 29), calendar: utc).map(\.label) == ["4년 전 오늘", "한 달 전 오늘"])
     }
 }
 

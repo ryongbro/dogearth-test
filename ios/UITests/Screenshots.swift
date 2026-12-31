@@ -229,16 +229,26 @@ nonisolated final class Screenshots: XCTestCase {
 
     /// 산책 1,000번이 쌓인 뒤에도 화면이 멈칫하지 않는지 잰다.
     @MainActor func testThreeYearsOfWalks() {
-        launch("-heavy").terminate()
-        let app = launch("-heavy", "-keep")
+        var lines: [String] = []
+        // 기록이 적을 때도 같이 재야 기록 수 때문에 느린 것인지 알 수 있다.
+        measure("적을 때", launch("-meter"), &lines)
+        launch("-heavy", "-meter").terminate()
+        measure("3년 치", launch("-heavy", "-meter", "-keep"), &lines)
+        let list = XCTAttachment(string: lines.joined(separator: "\n"))
+        list.name = "speed"
+        list.lifetime = .keepAlways
+        add(list)
+    }
+
+    @MainActor private func measure(_ name: String, _ app: XCUIApplication, _ lines: inout [String]) {
         let began = Date.now
         XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 60))
-        var lines = ["첫 화면까지 \(Int(Date.now.timeIntervalSince(began) * 1000))ms"]
+        lines.append("\(name) 첫 화면까지 \(Int(Date.now.timeIntervalSince(began) * 1000))ms")
         let hang = app.buttons["hang"]
         func note(_ what: String) {
             sleep(3)
             hang.tap()
-            lines.append("\(what) \(hang.label)ms")
+            lines.append("\(name) \(what) \(hang.label)ms")
         }
         note("첫 화면")
         for tab in ["기록", "강아지", "친구", "산책", "기록"] {
@@ -251,12 +261,9 @@ nonisolated final class Screenshots: XCTestCase {
         sleep(2)
         app.buttons["한 해"].tap()
         sleep(4)
-        shoot("80-year-poster")
+        if name == "3년 치" { shoot("80-year-poster") }
         app.buttons["닫기"].firstMatch.tap()
         note("한 해 포스터")
-        let list = XCTAttachment(string: lines.joined(separator: "\n"))
-        list.name = "speed"
-        list.lifetime = .keepAlways
-        add(list)
+        app.terminate()
     }
 }

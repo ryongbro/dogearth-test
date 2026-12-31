@@ -63,11 +63,18 @@ struct PosterView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var scale
     @Query(sort: \Dog.createdAt) private var dogs: [Dog]
-    var month: Date
     /// 그해의 모든 산책.
-    var walks: [Walk]
+    @Query private var walks: [Walk]
+    var month: Date
     @State private var span = Span.month
     @State private var image: Image?
+
+    init(month: Date) {
+        self.month = month
+        let span = Calendar.current.dateInterval(of: .year, for: month) ?? DateInterval(start: month, duration: 0)
+        let start = span.start, end = span.end
+        _walks = Query(filter: #Predicate<Walk> { $0.startedAt >= start && $0.startedAt < end }, sort: \.startedAt)
+    }
 
     private var title: String { month.formatted(span == .month ? .dateTime.month(.wide) : .dateTime.year()) }
 

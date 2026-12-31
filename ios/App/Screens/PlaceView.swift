@@ -127,16 +127,17 @@ struct PlaceView: View {
     private func greeting(_ dog: Dog, now: Date) -> Greeting {
         let cal = Calendar.current
         var c = Greeting.Context(dogName: dog.name, ownerCall: app.preferences.ownerCall)
-        let mine = walks.filter { $0.dogIDs.contains(dog.id) }
-        c.isFirstDay = mine.isEmpty && cal.isDate(dog.createdAt, inSameDayAs: now)
+        // 산책은 최근 것부터 있으므로 앞쪽만 읽는다.
+        let last = walks.first { $0.dogIDs.contains(dog.id) }
+        c.isFirstDay = last == nil && cal.isDate(dog.createdAt, inSameDayAs: now)
         c.isBirthday = !dog.isBirthdayEstimated && DDay.days(until: DDay.nextYearly(dog.birthday, after: now, calendar: cal), from: now, calendar: cal) == 0
         c.weather = app.weather.now
         c.suitability = app.weather.now.map { Suitability($0, breed: dog.breed, months: dog.months(at: now)) }
         if let s = c.suitability, s.level != .good {
             c.betterAt = BetterTime.find(app.weather.hourly, breed: dog.breed, months: dog.months(at: now), now: now, calendar: cal)
         }
-        c.lastWalkEndedAt = mine.first?.endedAt
-        c.distanceToday = mine.filter { cal.isDate($0.startedAt, inSameDayAs: now) }.reduce(0) { $0 + $1.distance }
+        c.lastWalkEndedAt = last?.endedAt
+        c.distanceToday = walks.prefix { cal.isDate($0.startedAt, inSameDayAs: now) }.filter { $0.dogIDs.contains(dog.id) }.reduce(0) { $0 + $1.distance }
         c.lastVisit = app.lastVisit
         c.isResting = dog.restingSince != nil || isNoted(.rest, now)
         c.walkedWithoutApp = isNoted(.walkedWithoutApp, now)

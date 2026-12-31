@@ -41,7 +41,8 @@ import SwiftData
         let cal = Calendar.current
         let start = cal.startOfDay(for: since)
         let days = Set(
-            walks.filter { $0.dogIDs.contains(id) && $0.startedAt >= start }.map { cal.startOfDay(for: $0.startedAt) }
+            // 강아지 목록은 읽는 데 오래 걸리므로 날짜부터 거른다.
+            walks.filter { $0.startedAt >= start && $0.dogIDs.contains(id) }.map { cal.startOfDay(for: $0.startedAt) }
                 + notes.filter { $0.kind.countsAsTogether && $0.date >= start && ($0.dogID == nil || $0.dogID == id) }.map { cal.startOfDay(for: $0.date) }
         )
         return Recall(currentMonths: months(at: now), daysTogether: days.count)
@@ -115,7 +116,14 @@ extension Dog {
 
     var segments: [[TrackPoint]] { Self.unpack(routeData) ?? [] }
     var marks: [WalkMark] { Self.unpack(marksData) ?? [] }
-    var glyph: [[RouteShape.Point]] { RouteShape.normalized(Self.unpack(glyphData) ?? []) }
+    /// 한 번 푼 그림은 기억해 둔다. 저장한 뒤에는 바뀌지 않는다.
+    var glyph: [[RouteShape.Point]] {
+        if let g = Self.glyphs[id] { return g }
+        let g = RouteShape.normalized(Self.unpack(glyphData) ?? [])
+        Self.glyphs[id] = g
+        return g
+    }
+    private static var glyphs: [UUID: [[RouteShape.Point]]] = [:]
     var hasRoute: Bool { glyph.contains { $0.count > 1 } }
     var sortedPhotos: [Photo] { (photos ?? []).sorted { $0.takenAt < $1.takenAt } }
 

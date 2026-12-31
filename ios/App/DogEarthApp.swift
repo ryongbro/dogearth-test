@@ -24,7 +24,7 @@ import SwiftUI
     @ViewBuilder private var root: some View {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-widgets") { WidgetGallery() } else {
-            RootView().overlay(alignment: .top) { if ProcessInfo.processInfo.arguments.contains("-heavy") { HangMeter() } }
+            RootView().overlay(alignment: .top) { if ProcessInfo.processInfo.arguments.contains("-meter") { HangMeter() } }
         }
         #else
         RootView()
