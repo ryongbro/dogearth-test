@@ -8,7 +8,7 @@ while time.time() < end:
         time.sleep(0.5)
         continue
     clock = time.strftime("%H:%M:%S")
-    text = subprocess.run(["sample", pid[-1], "45", "5", "-mayDie", "-file", "/dev/stdout"], capture_output=True, text=True).stdout
+    text = subprocess.run(["sample", pid[-1], "18", "5", "-mayDie", "-file", "/dev/stdout"], capture_output=True, text=True).stdout
     lines, inside = [], False
     for line in text.splitlines():
         if "com.apple.main-thread" in line:

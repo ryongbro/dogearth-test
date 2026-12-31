@@ -31,6 +31,7 @@ struct WelcomeView: View {
 struct DogEditor: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     @Environment(\.modelContext) private var context
     var dog: Dog?
 
@@ -96,6 +97,8 @@ struct DogEditor: View {
         .navigationTitle(dog == nil ? "우리 강아지" : "강아지 정보")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // 처음 시작할 때는 돌아갈 곳이 없다.
+            if isPresented { ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } } }
             ToolbarItem(placement: .confirmationAction) {
                 Button(dog == nil ? "만나기" : "저장") { save() }.disabled(trimmed.isEmpty).accessibilityIdentifier("dog-save")
             }
