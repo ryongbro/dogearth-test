@@ -34,6 +34,12 @@ public struct DogView: View {
         look = DogLook(breed: breed, months: max(1, Double(months)), sex: sex, coat: coat, collar: collar)
         self.move = move; self.mood = mood; self.tailRest = tailRest; self.heading = heading; self.camera = camera; self.turnable = turnable; self.onEvent = onEvent
     }
+    /// 앱이 켜질 때 불러 두면 첫 강아지가 바로 나타난다. 기다리지 않고 돌아오며 여러 번 불러도 한 번만 준비한다.
+    /// - breed: 곧 보여 줄 강아지. 주면 그 겉모습도 미리 만든다(months, coat 는 DogView 에 줄 값과 같게)
+    public nonisolated static func prepare(breed: String? = nil, months: Int = 36, coat: [String]? = nil) {
+        Task.detached(priority: .userInitiated) { _ = await DogKit.load() }
+        if let breed { Task.detached(priority: .userInitiated) { _ = await DogMeshStore.shared.mesh(.init(breed: breed, months: max(1, Double(months)), colors: coat, detail: 1)) } }
+    }
     public var body: some View {
         DogCanvas(view: self, still: reduceMotion)
             .accessibilityElement().accessibilityLabel(Text(verbatim: "\(DogCatalog.breeds.first { $0.id == look.breed }?.name ?? "강아지"), \(move.koreanName)")).accessibilityAddTraits(.isImage)
@@ -48,11 +54,10 @@ public extension DogMove {
 
 @MainActor final class DogDriver: NSObject, MTKViewDelegate {
     var renderer: DogRenderer?, look: DogLook?, move: DogMove?, mood: DogMood?, still = false, dragYaw = 0.0
-    private var last: CFTimeInterval = 0, quietFrom = 0.0, loading: Task<Void, Never>?, base = DogCamera()
+    private var last: CFTimeInterval = 0, quietFrom = 0.0, loading: Task<Void, Never>?, base = DogCamera(), waiting: (DogView, Bool)?
 
     func apply(_ v: DogView, to view: MTKView, still: Bool) {
-        if renderer == nil, let d = view.device { renderer = DogRenderer(device: d, dog: Dog(breed: v.look.breed, months: v.look.months, sex: v.look.sex)) }
-        guard let r = renderer else { return }
+        guard let r = renderer else { return prepare(v, view, still) }
         var changed = still != self.still || base != v.camera
         self.still = still; base = v.camera; r.collar = v.look.collar; r.onEvent = v.onEvent; if r.dog.tailRest != v.tailRest { r.dog.tailRest = v.tailRest; changed = true }
         if let h = v.heading { let g = (90 - h) * .pi / 180; if r.dog.goal == nil { r.dog.face(g) }; r.dog.goal = g } else if r.dog.goal == nil { r.dog.goal = 0 }
@@ -70,6 +75,15 @@ public extension DogMove {
         if move != v.move || mood != v.mood { r.dog.set(move: move != v.move ? v.move : nil, mood: v.mood); move = v.move; mood = v.mood; changed = true }
         if changed { quietFrom = CACurrentMediaTime(); view.isPaused = view.window == nil }
         let busy = [.walk, .trot, .gallop, .shake, .poop].contains(v.move) || v.mood == .greet || v.mood == .happy; view.preferredFramesPerSecond = busy ? 60 : 30
+    }
+    /// 그리기 준비가 끝나면 그 사이 마지막으로 받은 모습으로 시작한다. 겉모습은 기다리는 동안 함께 만든다
+    private func prepare(_ v: DogView, _ view: MTKView, _ still: Bool) {
+        let first = waiting == nil; waiting = (v, still); guard first else { return }
+        DogView.prepare(breed: v.look.breed, months: Int(v.look.months), coat: v.look.coat)
+        Task { [weak self, weak view] in
+            let kit = await DogKit.load(); guard let kit, let self, let view, let (v, still) = self.waiting else { return }
+            self.renderer = DogRenderer(kit: kit, dog: Dog(breed: v.look.breed, months: v.look.months, sex: v.look.sex)); self.waiting = nil; self.apply(v, to: view, still: still)
+        }
     }
     nonisolated func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
     nonisolated func draw(in view: MTKView) { MainActor.assumeIsolated { render(view) } }
@@ -128,7 +142,8 @@ public enum DogSnapshot {
                              after: Double = 2.5, camera: DogCamera = DogCamera(), width: Int, height: Int) async -> CGImage? {
         let m = await DogMeshStore.shared.mesh(.init(breed: breed, months: max(1, Double(months)), colors: coat, detail: 1))
         let dog = Dog(breed: breed, months: max(1, Double(months)), sex: sex); dog.tailRest = tailRest; dog.goal = 0; dog.set(move: move, mood: mood)
-        guard let d = MTLCreateSystemDefaultDevice(), let r = DogRenderer(device: d, dog: dog) else { return nil }
+        guard let kit = await DogKit.load() else { return nil }
+        let r = DogRenderer(kit: kit, dog: dog)
         r.camera = camera; r.collar = collar; var t = 0.0; while t < after { r.advance(1.0 / 60); t += 1.0 / 60 }
         r.settle(); r.use(m); return r.image(width: width, height: height)
     }
