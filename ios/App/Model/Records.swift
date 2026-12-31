@@ -1,6 +1,7 @@
 import DogEarthCore
 import Foundation
 import SwiftData
+import Synchronization
 
 // iCloud 동기화 조건에 맞춰 모든 값에 기본값을 두고, 관계는 비어 있을 수 있게 한다.
 
@@ -118,12 +119,12 @@ extension Dog {
     var marks: [WalkMark] { Self.unpack(marksData) ?? [] }
     /// 한 번 푼 그림은 기억해 둔다. 저장한 뒤에는 바뀌지 않는다.
     var glyph: [[RouteShape.Point]] {
-        if let g = Self.glyphs[id] { return g }
+        if let g = Self.glyphs.withLock({ $0[id] }) { return g }
         let g = RouteShape.normalized(Self.unpack(glyphData) ?? [])
-        Self.glyphs[id] = g
+        Self.glyphs.withLock { $0[id] = g }
         return g
     }
-    private static var glyphs: [UUID: [[RouteShape.Point]]] = [:]
+    private static let glyphs = Mutex<[UUID: [[RouteShape.Point]]]>([:])
     var hasRoute: Bool { glyph.contains { $0.count > 1 } }
     var sortedPhotos: [Photo] { (photos ?? []).sorted { $0.takenAt < $1.takenAt } }
 
