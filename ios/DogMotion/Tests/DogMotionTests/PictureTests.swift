@@ -36,10 +36,7 @@ import UniformTypeIdentifiers
         }
         let got = pics.compactMap { $0 }; #expect(got.count == 4, "그려지지 않은 그림 \(4 - got.count)장")
         for (i, p) in got.enumerated().dropFirst() {
-            var pixels = Set<Int>(), worst = 0; #expect(p.count == got[0].count)
-            for (k, (x, y)) in zip(p, got[0]).enumerated() where x != y { pixels.insert(k / 4); worst = max(worst, abs(Int(x) - Int(y))) }
-            print("같은 그림 비교 \(i): 다른 픽셀 \(pixels.count)개, 가장 큰 차이 \(worst)/255")
-            #expect(worst <= 2, "그림 \(i): 다른 픽셀 \(pixels.count)개, 가장 큰 차이 \(worst)/255")      // GPU 반올림 차이만 허용한다
+            let d = PictureDifference(p, got[0]); print("같은 그림 비교 \(i): \(d)"); #expect(d.same, "그림 \(i): \(d)")
         }
     }
     /// 60분의 1초 안에 계산이 끝나는지(최적화 없이 재므로 넉넉한 기준)
