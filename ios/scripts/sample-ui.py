@@ -8,7 +8,7 @@ while time.time() < end:
         time.sleep(0.5)
         continue
     clock = time.strftime("%H:%M:%S")
-    text = subprocess.run(["sample", pid[-1], "2", "5", "-mayDie", "-file", "/dev/stdout"], capture_output=True, text=True).stdout
+    text = subprocess.run(["sample", pid[-1], "45", "5", "-mayDie", "-file", "/dev/stdout"], capture_output=True, text=True).stdout
     lines, inside = [], False
     for line in text.splitlines():
         if "com.apple.main-thread" in line:
@@ -22,13 +22,11 @@ while time.time() < end:
     total = lines[0][1]
     idle = sum(n for _, n, name, _ in lines if name.startswith("mach_msg2_trap"))
     print(f"PROFILE == {clock} 바쁨 {100 - 100 * idle // total}%", flush=True)
-    if idle > total * 0.75:
-        continue
-    # 갈라지는 곳과 우리 코드만 남긴다.
+    # 100ms 넘게 걸린 것 가운데 갈라지는 곳과 우리 코드만 남긴다. 하나가 5ms다.
     parent = {}
     for depth, n, name, where in lines:
         parent = {d: v for d, v in parent.items() if d < depth}
         above = parent[max(parent)] if parent else total + 1
         parent[depth] = n
-        if n >= total * 0.06 and (where.startswith("DogEarth") or n < above * 0.9):
-            print(f"PROFILE {depth:3} {n * 100 // total:3}% {name[:150]} ({where})", flush=True)
+        if n >= 20 and (where.startswith("DogEarth") or n < above * 0.9):
+            print(f"PROFILE {depth:3} {n * 5:5}ms {name[:150]} ({where})", flush=True)
