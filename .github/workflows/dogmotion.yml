@@ -15,7 +15,14 @@ jobs:
       - uses: actions/checkout@v4
       - run: xcodebuild -version && swift --version
       - name: 시험과 그림
-        run: mkdir -p pictures && DOG_PICTURES="$PWD/pictures" swift test
+        run: |
+          set -o pipefail; mkdir -p pictures
+          DOG_PICTURES="$PWD/pictures" swift test 2>&1 | tee test.log
+      - name: 결과를 주석으로 남기기
+        if: always()
+        run: |
+          grep -E 'recorded an issue|error:' test.log | head -8 | sed 's/^/::error::/' || true
+          grep '같은 그림 비교' test.log | sed 's/^/::notice::/' || true
       - name: 아이폰용 빌드
         if: always()
         run: xcodebuild build -scheme DogMotion-Package -destination 'generic/platform=iOS Simulator' -quiet

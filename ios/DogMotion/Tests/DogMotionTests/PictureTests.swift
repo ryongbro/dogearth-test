@@ -34,7 +34,13 @@ import UniformTypeIdentifiers
             for _ in 0..<4 { g.addTask { await DogSnapshot.image(breed: "jindo", months: 6, move: .sit, after: 1, width: 240, height: 200)?.dataProvider?.data as Data? } }
             return await g.reduce(into: [Data?]()) { $0.append($1) }
         }
-        #expect(pics.count == 4 && pics.allSatisfy { $0 != nil && $0 == pics[0] })
+        let got = pics.compactMap { $0 }; #expect(got.count == 4, "그려지지 않은 그림 \(4 - got.count)장")
+        for (i, p) in got.enumerated().dropFirst() {
+            var pixels = Set<Int>(), worst = 0; #expect(p.count == got[0].count)
+            for (k, (x, y)) in zip(p, got[0]).enumerated() where x != y { pixels.insert(k / 4); worst = max(worst, abs(Int(x) - Int(y))) }
+            print("같은 그림 비교 \(i): 다른 픽셀 \(pixels.count)개, 가장 큰 차이 \(worst)/255")
+            #expect(worst <= 2, "그림 \(i): 다른 픽셀 \(pixels.count)개, 가장 큰 차이 \(worst)/255")      // GPU 반올림 차이만 허용한다
+        }
     }
     /// 60분의 1초 안에 계산이 끝나는지(최적화 없이 재므로 넉넉한 기준)
     @Test func fastEnough() { let d = Dog(breed: "husky", months: 36); d.set(move: .trot); let t = Date(); for _ in 0..<600 { d.step(1.0 / 60) }; #expect(Date().timeIntervalSince(t) / 600 < 0.008) }

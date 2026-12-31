@@ -210,8 +210,12 @@ final class DogRenderer {
         blit.copy(from: out, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0), sourceSize: MTLSize(width: width, height: height, depth: 1), to: buf, destinationOffset: 0, destinationBytesPerRow: row, destinationBytesPerImage: row * height)
         blit.endEncoding(); cb.commit(); cb.waitUntilCompleted()
         guard cb.status == .completed, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        let info = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
-        return CGContext(data: buf.contents(), width: width, height: height, bitsPerComponent: 8, bytesPerRow: row, space: space, bitmapInfo: info)?.makeImage()
+        // GPU 버퍼는 이 함수가 끝나면 사라지므로 그림이 가질 메모리에 옮겨 담는다. 줄 끝의 빈칸(값이 정해지지 않은 자리)은 뺀다
+        let line = width * 4; var bytes = Data(capacity: line * height)
+        withExtendedLifetime(buf) { for y in 0..<height { bytes.append(buf.contents().advanced(by: y * row).assumingMemoryBound(to: UInt8.self), count: line) } }
+        guard let provider = CGDataProvider(data: bytes as CFData) else { return nil }
+        let info = CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: line, space: space, bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 }
 #endif
