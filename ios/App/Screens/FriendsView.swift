@@ -62,7 +62,8 @@ struct FriendsView: View {
         .scrollContentBackground(.hidden)
         .refreshable { await app.sharing.reloadFriends() }
         .task { await app.sharing.reloadFriends() }
-        .sheet(isPresented: $showInvite) { InviteView() }
+        // 초대를 보여 주는 동안 맺은 친구가 바로 보이게 한다.
+        .sheet(isPresented: $showInvite, onDismiss: { Task { await app.sharing.reloadFriends() } }) { InviteView() }
         // 읽기 화면이 다 내려간 뒤에 초대 화면을 올려야 겹치지 않는다.
         .sheet(isPresented: $showScanner, onDismiss: {
             app.sharing.pendingInvite = scanned
@@ -301,7 +302,14 @@ private struct InviteView: View {
             .navigationTitle("내 초대")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } } }
-            .task { await makeQR() }
+            .task {
+                await makeQR()
+                // 화면을 켜 둔 채 시간이 지나면 새 QR로 바꾼다.
+                while let until = qr?.expiresAt, !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(max(5, until.timeIntervalSinceNow)))
+                    if !Task.isCancelled { await makeQR() }
+                }
+            }
         }
         .sharingAlert(app.sharing)
     }

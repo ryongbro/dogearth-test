@@ -275,7 +275,7 @@ private struct HealthSection: View {
                 }
             }
         }
-        .sheet(isPresented: $isAdding) { NoteEditor(day: .now, kind: .weight, canPickDay: true) }
+        .sheet(isPresented: $isAdding) { NoteEditor(day: .now, kind: .weight, canPickDay: true, dogID: dog.id) }
     }
 }
 

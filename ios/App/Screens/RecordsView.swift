@@ -423,9 +423,10 @@ struct NoteEditor: View {
     @State var kind = CareNote.Kind.diary
     /// 지난 접종이나 병원 날을 뒤늦게 적을 때.
     var canPickDay = false
+    /// 정하지 않으면 함께 걷는 강아지로 시작한다.
+    @State var dogID: UUID?
     @State private var text = ""
     @State private var kg: Double?
-    @State private var dogID: UUID?
 
     var body: some View {
         NavigationStack {
@@ -452,7 +453,7 @@ struct NoteEditor: View {
                     .disabled(kind == .weight ? (kg ?? 0) <= 0 : text.isEmpty && kind == .diary)
                 }
             }
-            .onAppear { dogID = app.walkingDogs.first?.id }
+            .onAppear { dogID = dogID ?? app.walkingDogs.first?.id }
         }
         .noticeAlert(app)
         .presentationDetents([.medium, .large])
