@@ -1,4 +1,5 @@
 import DogEarthCore
+import DogMotionUI
 import Foundation
 import Observation
 import SwiftData
@@ -49,6 +50,7 @@ import SwiftUI
             if u.isEnded { save(u) } else { unfinished = u }
         }
         Self.current = self
+        DogView.prepare()
     }
 
     // MARK: 산책
