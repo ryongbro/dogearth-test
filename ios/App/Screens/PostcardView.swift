@@ -115,7 +115,7 @@ struct PostcardView: View {
                 rendered = render()
             }
             .alert("사진을 읽지 못했어요", isPresented: $photoFailed) { Button("확인") {} } message: { Text("다른 사진을 골라 주세요.") }
-            .fullScreenCover(isPresented: $showCamera) { CameraPicker { add($0.jpegData(compressionQuality: 0.95)) }.ignoresSafeArea() }
+            .fullScreenCover(isPresented: $showCamera) { CameraPicker { add(small: $0.jpegData(compressionQuality: 0.95).flatMap(PhotoData.shrink)) }.ignoresSafeArea() }
             .confirmationDialog("산책할 시간에 알려 드릴까요?", isPresented: $askReminders, titleVisibility: .visible) {
                 Button("평소 산책 시간에 알리기") { turnOnReminders() }
                 Button("괜찮아요", role: .cancel) { dismiss() }
@@ -163,11 +163,16 @@ struct PostcardView: View {
         let items = picked
         guard !items.isEmpty else { return }
         picked = []
-        Task { for i in items { add(try? await i.loadTransferable(type: Data.self)) } }
+        Task {
+            for i in items {
+                let d = try? await i.loadTransferable(type: Data.self)
+                add(small: await Task.detached { d.flatMap(PhotoData.shrink) }.value)
+            }
+        }
     }
 
-    private func add(_ data: Data?) {
-        guard let small = data.flatMap(PhotoData.shrink) else {
+    private func add(small: Data?) {
+        guard let small else {
             photoFailed = true
             return
         }
@@ -210,7 +215,7 @@ enum PhotoData {
         ] as CFDictionary)
     }
 
-    static func shrink(_ d: Data) -> Data? {
+    nonisolated static func shrink(_ d: Data) -> Data? {
         thumbnail(d, side: 2048).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.82) }
     }
 }

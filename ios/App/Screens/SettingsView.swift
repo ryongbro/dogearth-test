@@ -72,9 +72,7 @@ struct SettingsView: View {
     private func export() {
         isExporting = true
         Task {
-            // 사진이 많으면 몇 초 걸린다. 단추가 바뀐 뒤에 시작한다.
-            try? await Task.sleep(for: .seconds(0.1))
-            exported = app.exportAll()
+            exported = await app.exportAll()
             isExporting = false
         }
     }

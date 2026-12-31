@@ -102,7 +102,7 @@ private struct GrowthSection: View {
             guard let item, let months = pickingFor else { return }
             self.item = nil
             Task {
-                guard let d = try? await item.loadTransferable(type: Data.self), let small = PhotoData.shrink(d) else {
+                guard let d = try? await item.loadTransferable(type: Data.self), let small = await Task.detached(operation: { PhotoData.shrink(d) }).value else {
                     app.notice = "사진을 읽지 못했어요."
                     return
                 }
