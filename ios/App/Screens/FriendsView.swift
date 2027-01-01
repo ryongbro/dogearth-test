@@ -43,7 +43,7 @@ struct FriendsView: View {
     }
 
     private var list: some View {
-        List {
+        PineList {
             if app.sharing.friends.contains(where: { $0.share != nil }) {
                 Section { FriendMap().frame(height: 280).listRowInsets(EdgeInsets()) }
             }
@@ -59,7 +59,6 @@ struct FriendsView: View {
                 Button("내 위치를 본 사람") { showViews = true }
             }
         }
-        .scrollContentBackground(.hidden)
         .refreshable { await app.sharing.reloadFriends() }
         .task { await app.sharing.reloadFriends() }
         // 초대를 보여 주는 동안 맺은 친구가 바로 보이게 한다.
@@ -122,7 +121,7 @@ private struct RegisterView: View {
     @State private var isBusy = false
 
     var body: some View {
-        Form {
+        PineForm {
             Section("친구에게 보일 이름") { TextField("위스키네", text: $nickname) }
             Section {
                 Toggle("만 14세 이상이에요", isOn: $isAdult)
@@ -140,7 +139,6 @@ private struct RegisterView: View {
             }
             .disabled(isBusy || !isAdult || !agreesTerms || !agreesPrivacy || !(1...20).contains(nickname.trimmingCharacters(in: .whitespaces).count))
         }
-        .scrollContentBackground(.hidden)
     }
 }
 
@@ -201,7 +199,7 @@ private struct FriendDetail: View {
     @State private var isReporting = false
 
     var body: some View {
-        List {
+        PineList {
             Section {
                 ForEach(friend.dogs) { d in LabeledContent(d.name, value: "\(Breed.find(d.breed).name), \(Age.text(months: Double(d.ageMonths)))") }
                 LabeledContent("친구가 된 날", value: friend.since.formatted(date: .long, time: .omitted))
@@ -212,8 +210,6 @@ private struct FriendDetail: View {
                 Button("신고하기", role: .destructive) { isReporting = true }
             } footer: { Text("끊거나 차단하면 서로의 위치가 바로 보이지 않아요. 상대에게 알리지 않아요.") }
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.ground)
         .navigationTitle(friend.nickname)
         .confirmationDialog("\(friend.nickname)님과 친구를 끊을까요?", isPresented: $isRemoving, titleVisibility: .visible) {
             Button("친구 끊기", role: .destructive) { leave { await app.sharing.remove(friend.id) } }
@@ -241,7 +237,7 @@ private struct ReportView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PineForm {
                 Picker("이유", selection: $reason) { ForEach(ReportReason.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.inline)
                 TextField("더 알려 줄 내용", text: $detail, axis: .vertical).lineLimit(3...8)
                 Toggle("함께 차단하기", isOn: $alsoBlock)
@@ -371,7 +367,7 @@ private struct ViewersView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PineList {
                 if let views {
                     if views.isEmpty { EmptyNote(title: "아직 본 사람이 없어요", text: "위치를 공유하면 누가 언제 봤는지 여기에 남아요.") }
                     ForEach(views, id: \.self) { v in
@@ -420,7 +416,10 @@ struct ShareLocationView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([
+            // 집 근처가 보인다는 안내까지 한눈에 들어오는 높이.
+            .fraction(0.66), .large,
+        ])
         .presentationBackground(Theme.ground)
         .sharingAlert(app.sharing)
     }
@@ -441,7 +440,7 @@ struct ShareLocationView: View {
     }
 
     private var chooser: some View {
-        List {
+        PineList {
             Section("보여 줄 친구") {
                 ForEach(app.sharing.friends) { f in
                     Toggle(f.nickname, isOn: .init(get: { viewers.contains(f.id) }, set: { if $0 { viewers.insert(f.id) } else { viewers.remove(f.id) } }))
@@ -469,7 +468,6 @@ struct ShareLocationView: View {
                 .listRowInsets(EdgeInsets())
             } footer: { if app.preferences.homeZone == nil { Text("집 위치를 정하지 않아 집 근처도 보여요. 설정에서 집을 정하면 둘레 200m를 감춰요.") } }
         }
-        .scrollContentBackground(.hidden)
     }
 }
 
@@ -479,7 +477,7 @@ private struct ConsentView: View {
     @State private var agreesNotice = false
 
     var body: some View {
-        Form {
+        PineForm {
             Section {
                 Toggle("고른 친구에게 내 위치를 보여 주는 데 동의해요", isOn: $agreesLocation)
                 Toggle("누가 봤는지를 앱에 모아서 알려 주는 데 동의해요", isOn: $agreesNotice)
@@ -491,7 +489,6 @@ private struct ConsentView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
         }
-        .scrollContentBackground(.hidden)
     }
 }
 

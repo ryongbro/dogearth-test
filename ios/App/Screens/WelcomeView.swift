@@ -17,7 +17,7 @@ struct WelcomeView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("같이 걸은 길이\n쌓이는 곳").font(.largeTitle.weight(.semibold))
-                        Text("산책 기록은 가입 없이 바로 쓸 수 있고, 이 아이폰에만 저장돼요.").font(.body)
+                        Text("산책 기록은 가입 없이 바로 쓸 수 있고, 이\u{00A0}아이폰에만 저장돼요.").font(.body)
                     }
                     .foregroundStyle(Theme.ivory)
                     Button("우리 강아지 소개하기") { hasBegun = true }.buttonStyle(.lead)
@@ -51,7 +51,7 @@ struct DogEditor: View {
     private var shownMonths: Double { knowsBirthday ? Age.months(from: birthday, to: .now, calendar: .current) : Double(months) }
 
     var body: some View {
-        Form {
+        PineForm {
             Section {
                 // 그림 둘레의 여백이 넓어 칸보다 크게 그리고 넘치는 곳을 자른다.
                 Color.clear
@@ -92,8 +92,6 @@ struct DogEditor: View {
                 } header: { Text("강아지가 나를 부르는 말") } footer: { Text("비워 두어도 괜찮아요. 설정에서 바꿀 수 있어요.") }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.ground)
         .navigationTitle(dog == nil ? "우리 강아지" : "강아지 정보")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

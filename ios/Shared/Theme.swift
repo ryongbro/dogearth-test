@@ -18,6 +18,8 @@ nonisolated extension Color {
 nonisolated enum Theme {
     static let ground = Color(light: "#E7EBE6", dark: "#0F1A17")
     static let surface = Color(light: "#F6F8F5", dark: "#1A2925")
+    /// 목록과 입력 화면의 칸.
+    static let row = Color(light: "#FFFFFF", dark: "#1A2925")
     static let ink = Color(light: "#1D332C", dark: "#E6EAE4")
     static let muted = Color(light: "#55665F", dark: "#9AABA3")
     static let line = Color(light: "#C9D2CB", dark: "#2C3E38")

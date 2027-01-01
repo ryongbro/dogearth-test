@@ -15,7 +15,7 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var prefs = app.preferences
         NavigationStack {
-            Form {
+            PineForm {
                 Section {
                     LabeledContent("나를 부르는 말") { TextField("엄마, 아빠, 누나", text: $prefs.ownerCall).multilineTextAlignment(.trailing) }
                 }
@@ -59,8 +59,6 @@ struct SettingsView: View {
                     LabeledContent("버전", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.ground)
             .navigationTitle("설정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } } }

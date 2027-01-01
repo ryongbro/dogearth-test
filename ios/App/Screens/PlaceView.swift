@@ -19,15 +19,28 @@ struct PlaceView: View {
         _walks = Query(sort: \Walk.startedAt, order: .reverse)
     }
 
-    private var dog: Dog? { app.walkingDogs.first ?? dogs.first }
+    private var dog: Dog? { shown.first }
+    /// 함께 갈 강아지들. 모두 이별했다면 처음 만난 아이가 자리를 지킨다.
+    private var shown: [Dog] {
+        let chosen = app.walkingDogs
+        return chosen.isEmpty ? Array(dogs.prefix(1)) : chosen
+    }
 
     var body: some View {
         TimelineView(.everyMinute) { t in
             let sky = PlaceSky(date: t.date, weather: app.weather.now, calendar: .current)
             ZStack(alignment: .topLeading) {
                 PlaceScene(date: t.date, weather: app.weather.now, trails: walks.prefix(12).filter(\.hasRoute).prefix(6).map(\.glyph)) {
-                    if let dog {
-                        DogFigure(look: dog.look(walks: walks, notes: notes, now: t.date), move: move(dog, now: t.date), mood: hasSettled || dog.farewellAt != nil ? .calm : .greet)
+                    // 좁은 화면에서는 둘까지 나란히 보인다. 발이 닿는 높이를 기준으로 줄여 같은 땅에 선다.
+                    let pair = Array(shown.prefix(2))
+                    GeometryReader { g in
+                        ZStack {
+                            ForEach(Array(pair.enumerated()), id: \.element.id) { i, d in
+                                DogFigure(look: d.look(walks: walks, notes: notes, now: t.date), move: move(d, now: t.date), mood: hasSettled || d.farewellAt != nil ? .calm : .greet)
+                                    .scaleEffect(pair.count > 1 ? 0.86 : 1, anchor: UnitPoint(x: 0.5, y: 0.63))
+                                    .offset(x: pair.count > 1 ? g.size.width * (i == 0 ? -0.19 : 0.19) : 0)
+                            }
+                        }
                     }
                 }
                 VStack(alignment: .leading, spacing: 0) {
@@ -45,6 +58,7 @@ struct PlaceView: View {
             try? await Task.sleep(for: .seconds(3))
             hasSettled = true
         }
+        .solidTabBar()
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showFood) { FoodView() }
     }
@@ -114,7 +128,7 @@ struct PlaceView: View {
     private func move(_ dog: Dog, now: Date) -> DogMove {
         guard hasSettled else { return .stand }
         let hour = Calendar.current.component(.hour, from: now)
-        let walkedToday = walks.first.map { Calendar.current.isDate($0.startedAt, inSameDayAs: now) } ?? false
+        let walkedToday = walks.prefix { Calendar.current.isDate($0.startedAt, inSameDayAs: now) }.contains { $0.dogIDs.contains(dog.id) }
         return dog.farewellAt != nil || dog.restingSince != nil || walkedToday || isNoted(.rest, now) || isNoted(.walkedWithoutApp, now) || hour >= 22 || hour < 6 ? .down : .sit
     }
 

@@ -11,7 +11,7 @@ struct FoodView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PineList {
                 Section {
                     Button { showCamera = true } label: { Label("카메라로 비춰 보기(시험판)", systemImage: "camera.viewfinder") }
                     HospitalLink()
@@ -23,8 +23,6 @@ struct FoodView: View {
                 }
                 if found.isEmpty { EmptyNote(title: "목록에 없는 음식이에요", text: "없다고 안전한 것은 아니에요. 주기 전에 동물병원에 물어봐 주세요.") }
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.ground)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "음식 이름")
             .navigationTitle("이거 먹어도 돼요?")
             .navigationBarTitleDisplayMode(.inline)
@@ -45,7 +43,7 @@ struct HospitalLink: View {
 struct FoodDetail: View {
     var food: Food
     var body: some View {
-        List {
+        PineList {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
                     Label(food.level.title, systemImage: food.level.icon).font(.title3.weight(.semibold)).foregroundStyle(food.level == .danger ? Theme.danger : Theme.ink)
@@ -58,8 +56,6 @@ struct FoodDetail: View {
                 Link("출처: \(food.source.title)", destination: URL(string: food.source.rawValue)!)
             } footer: { Text("먹은 양, 먹은 시각, 포장지를 챙겨 전화하면 도움이 돼요. 이 안내는 진단이 아니고, 강아지의 병이나 약에 따라 다를 수 있어요.") }
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.ground)
         .navigationTitle(food.name)
     }
 }

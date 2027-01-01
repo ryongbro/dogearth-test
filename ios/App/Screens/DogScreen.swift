@@ -33,6 +33,7 @@ struct DogScreen: View {
                     .padding(20)
                 }
                 .background(Theme.ground)
+                .groundBars()
                 .navigationTitle(dog.name)
                 .toolbarTitleDisplayMode(.inline)
                 .toolbar {
@@ -183,7 +184,7 @@ private struct SpecialDaysSection: View {
         }
         .sheet(isPresented: $isAdding) {
             NavigationStack {
-                Form {
+                PineForm {
                     TextField("처음 만난 날", text: $title)
                     DatePicker("날짜", selection: $date, displayedComponents: .date)
                     Toggle("해마다 돌아와요", isOn: $isYearly)

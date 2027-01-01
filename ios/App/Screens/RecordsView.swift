@@ -35,6 +35,7 @@ struct RecordsView: View {
             }
             .onAppear(perform: remember)
             .background(Theme.ground)
+            .groundBars()
             .navigationTitle("기록")
             .toolbar {
                 NavigationLink { AlbumView() } label: { Label("사진", systemImage: "photo.on.rectangle") }
@@ -387,15 +388,13 @@ struct ManualWalkView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PineForm {
                 DatePicker("시작한 때", selection: $start, in: ...Date.now)
                 Stepper("걸은 시간 \(Format.duration(Double(minutes) * 60))", value: $minutes, in: 1...600, step: minutes < 60 ? 1 : 5)
                 LabeledContent("거리(km)") {
                     TextField("0", value: $km, format: .number.precision(.fractionLength(0...2))).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.ground)
             .navigationTitle(walk == nil ? "빠뜨린 산책" : "산책 고치기")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -451,7 +450,7 @@ struct NoteEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PineForm {
                 Picker("종류", selection: $kind) { ForEach(CareNote.Kind.writable, id: \.self) { Text($0.title).tag($0) } }
                 if canPickDay { DatePicker("날짜", selection: $day, in: ...Date.now, displayedComponents: .date) }
                 if dogs.count > 1 { Picker("강아지", selection: $dogID) { ForEach(dogs) { Text($0.name).tag(Optional($0.id)) } } }
@@ -460,8 +459,6 @@ struct NoteEditor: View {
                 }
                 TextField(kind == .diary ? "오늘 있었던 일" : "메모", text: $text, axis: .vertical).lineLimit(3...10)
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.ground)
             .navigationTitle(day.formatted(.dateTime.month().day()))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
