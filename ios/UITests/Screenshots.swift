@@ -33,7 +33,8 @@ nonisolated final class Screenshots: XCTestCase {
 
     @MainActor private func shoot(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        a.name = name
+        // 작은 아이폰에서 찍은 것은 이름으로 구분한다.
+        a.name = name + (ProcessInfo.processInfo.environment["SHOT_SUFFIX"] ?? "")
         a.lifetime = .keepAlways
         add(a)
     }
@@ -109,6 +110,14 @@ nonisolated final class Screenshots: XCTestCase {
         shoot("40-invite")
         app.buttons["닫기"].firstMatch.tap()
         app.tabBars.buttons["기록"].tap()
+        let past = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "에 걸은 길 보기")).firstMatch
+        if past.waitForExistence(timeout: 3) {
+            shoot("46-new-month")
+            past.tap()
+            sleep(3)
+            shoot("47-past-poster")
+            app.buttons["닫기"].firstMatch.tap()
+        }
         // 예시 산책은 어제까지라 매달 1일에는 이 달이 비어 있다.
         if !app.buttons["한 장으로 모아 보기"].waitForExistence(timeout: 5) { app.buttons["이전 달"].tap() }
         app.buttons["한 장으로 모아 보기"].tap()
@@ -227,6 +236,71 @@ nonisolated final class Screenshots: XCTestCase {
         XCTAssert(stale.buttons["keep-postcard"].waitForExistence(timeout: 10))
         sleep(1)
         shoot("72-stale-postcard")
+    }
+
+    /// 앱이 꺼졌다 켜져도 켜 둔 공유는 이어지고, 끈 공유는 그 말이 서버에 닿지 않아도 되살아나지 않는다.
+    @MainActor func testStoppedSharingStaysOff() {
+        stroll(0..<1)
+        var app = launch("-stop-lost")
+        XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 20))
+        app.buttons["start-walk"].tap()
+        allowLocation()
+        XCTAssert(app.buttons["위치 공유"].waitForExistence(timeout: 10))
+        app.buttons["위치 공유"].tap()
+        let friend = app.switches["보리네"].firstMatch
+        XCTAssert(friend.waitForExistence(timeout: 10))
+        friend.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        shoot("73-share-chooser")
+        app.buttons["공유 시작"].tap()
+        XCTAssert(app.buttons["공유 중"].waitForExistence(timeout: 10))
+        app.terminate()
+
+        app = launch("-stop-lost", "-keep")
+        XCTAssert(app.buttons["공유 중"].waitForExistence(timeout: 20), "켜 둔 공유는 이어져야 한다")
+        app.buttons["공유 중"].tap()
+        app.buttons["지금 끄기"].tap()
+        XCTAssert(app.buttons["위치 공유"].waitForExistence(timeout: 10))
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        sleep(5)
+        XCTAssertFalse(app.buttons["공유 중"].exists, "앱으로 돌아와도 꺼져 있어야 한다")
+        app.terminate()
+
+        app = launch("-stop-lost", "-keep")
+        XCTAssert(app.buttons["위치 공유"].waitForExistence(timeout: 20))
+        sleep(5)
+        XCTAssertFalse(app.buttons["공유 중"].exists, "다시 켜도 꺼져 있어야 한다")
+        shoot("74-sharing-stays-off")
+        app.terminate()
+    }
+
+    @MainActor func testTwoDogs() {
+        let app = launch("-two")
+        XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 20))
+        app.buttons["다른 선택"].tap()
+        sleep(1)
+        shoot("90-two-choose")
+        app.buttons["두부"].firstMatch.tap()
+        sleep(4)
+        shoot("91-two-place")
+        app.tabBars.buttons["강아지"].tap()
+        XCTAssert(app.buttons["강아지 고르기"].waitForExistence(timeout: 10))
+        app.buttons["강아지 고르기"].tap()
+        app.buttons["두부"].firstMatch.tap()
+        XCTAssert(app.staticTexts["두부"].firstMatch.waitForExistence(timeout: 5))
+        sleep(4)
+        shoot("92-second-dog")
+        let add = app.buttons["건강 메모 더하기"]
+        for _ in 0..<4 where !add.isHittable { app.swipeUp() }
+        add.tap()
+        let kg = app.textFields["0.0"]
+        XCTAssert(kg.waitForExistence(timeout: 5))
+        kg.tap()
+        kg.typeText("3.2")
+        app.buttons["저장"].tap()
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "3.2kg")).firstMatch.waitForExistence(timeout: 5), "둘째의 몸무게는 둘째에게 적혀야 한다")
+        shoot("93-second-weight")
     }
 
     /// 산책 1,000번이 쌓인 뒤에도 화면이 멈칫하지 않는지 잰다.

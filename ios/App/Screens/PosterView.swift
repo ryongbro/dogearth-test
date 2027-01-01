@@ -69,8 +69,9 @@ struct PosterView: View {
     @State private var span = Span.month
     @State private var image: Image?
 
-    init(month: Date) {
+    init(month: Date, showsYear: Bool = false) {
         self.month = month
+        _span = State(initialValue: showsYear ? .year : .month)
         let span = Calendar.current.dateInterval(of: .year, for: month) ?? DateInterval(start: month, duration: 0)
         let start = span.start, end = span.end
         _walks = Query(filter: #Predicate<Walk> { $0.startedAt >= start && $0.startedAt < end }, sort: \.startedAt)

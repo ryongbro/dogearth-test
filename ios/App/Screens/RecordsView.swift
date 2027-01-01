@@ -13,6 +13,9 @@ struct RecordsView: View {
     @State private var isAddingNote = false
     @State private var canUndoDelete = false
     @State private var memory: (walk: Walk, label: String)?
+    /// 막 지나간 달이나 해. 새달의 달력이 비어 있는 첫 주에만 돌아보게 한다.
+    @State private var past: (month: Date, isYear: Bool)?
+    @State private var showPast = false
 
     var body: some View {
         NavigationStack {
@@ -20,6 +23,11 @@ struct RecordsView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if let memory {
                         NavigationLink(value: memory.walk) { MemoryRow(walk: memory.walk, label: memory.label) }.buttonStyle(.plain)
+                    }
+                    if let past {
+                        Button("\(past.month.formatted(past.isYear ? .dateTime.year() : .dateTime.month(.wide)))에 걸은 길 보기") { showPast = true }
+                            .buttonStyle(.quiet)
+                            .sheet(isPresented: $showPast) { PosterView(month: past.month, showsYear: past.isYear) }
                     }
                     MonthSection(month: $month, day: $day)
                 }
@@ -78,6 +86,7 @@ struct RecordsView: View {
 
     /// 오늘과 같은 날의 지난 산책 가운데 가장 오래된 것.
     private func remember() {
+        past = findPast()
         var earliest = FetchDescriptor<Walk>(sortBy: [SortDescriptor(\.startedAt)])
         earliest.fetchLimit = 1
         memory = app.fetch(earliest).first.flatMap { first in
@@ -89,6 +98,18 @@ struct RecordsView: View {
             }
             return nil
         }
+    }
+}
+
+extension RecordsView {
+    private func findPast() -> (month: Date, isYear: Bool)? {
+        let cal = Calendar.current
+        guard cal.component(.day, from: .now) <= 7, let last = cal.date(byAdding: .month, value: -1, to: .now) else { return nil }
+        let isYear = cal.component(.month, from: .now) == 1
+        guard let span = cal.dateInterval(of: isYear ? .year : .month, for: last) else { return nil }
+        let start = span.start, end = span.end
+        let count = try? context.fetchCount(FetchDescriptor<Walk>(predicate: #Predicate { $0.startedAt >= start && $0.startedAt < end && !$0.isManual }))
+        return (count ?? 0) > 0 ? (last, isYear) : nil
     }
 }
 

@@ -50,13 +50,21 @@ enum Demo {
         dog.recallStartedAt = cal.date(byAdding: .day, value: -12, to: now)
         dog.createdAt = cal.date(byAdding: .day, value: -40, to: now)!
         context.insert(dog)
+        // 둘이 함께 사는 집.
+        var second: Dog?
+        if ProcessInfo.processInfo.arguments.contains("-two") {
+            let d = Dog(name: "두부", breedID: "maltese", birthday: cal.date(byAdding: .month, value: -14, to: now)!, isBirthdayEstimated: true, isMale: false, coatIndex: 0)
+            d.createdAt = cal.date(byAdding: .day, value: -30, to: now)!
+            context.insert(d)
+            second = d
+        }
         let center = Coordinate(lat: 37.5444, lng: 127.0374)
         var number = 0
         for ago in days {
             number += 1
             let start = cal.date(bySettingHour: 18, minute: number * 7 % 60, second: 0, of: cal.date(byAdding: .day, value: -ago, to: now)!)!
             let id = UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", number))!
-            var s = WalkState(.started(id: id, at: start, dogIDs: [dog.id]))!
+            var s = WalkState(.started(id: id, at: start, dogIDs: number % 2 == 0 ? [dog.id, second?.id].compactMap { $0 } : [dog.id]))!
             let turns = 60 + number * 13 % 70
             for i in 0...turns {
                 // 고리 모양에 굴곡을 더해 실제 산책처럼 보이게 한다.
@@ -126,6 +134,15 @@ actor DemoSharing: SharingService {
     private var share: ActiveShare?
     private var consent = false
     private var cut: Set<UUID> = []
+    /// 공유를 끄라는 말만 서버에 닿지 않는 때. 앱을 다시 켜도 서버에는 공유가 남아 있다.
+    private let isStopLost = ProcessInfo.processInfo.arguments.contains("-stop-lost")
+    private static let kept = URL.temporaryDirectory.appendingPathComponent("demo-share.json")
+
+    init() {
+        guard isStopLost else { return }
+        consent = true
+        if ProcessInfo.processInfo.arguments.contains("-keep") { share = (try? Data(contentsOf: Self.kept)).flatMap { try? JSONDecoder().decode(ActiveShare.self, from: $0) } }
+    }
 
     func policies() -> Policies { Policies(terms: "demo", privacy: "demo", location: "demo", locationNotice: "demo") }
     func signIn(appleIDToken _: String, nonce _: String) {}
@@ -157,11 +174,15 @@ actor DemoSharing: SharingService {
     func startShare(viewers: [UUID], mode: ActiveShare.Mode) -> ActiveShare {
         let s = ActiveShare(id: UUID(), mode: mode, startedAt: .now, expiresAt: .now + 3600, viewers: viewers)
         share = s
+        if isStopLost { try? JSONEncoder().encode(s).write(to: Self.kept) }
         return s
     }
 
     func send(_: ShareSignal, accuracy _: Double?, share _: UUID) -> Date { .now + 3600 }
-    func stopShare() { share = nil }
+    func stopShare() throws {
+        if isStopLost { throw SharingError.offline }
+        share = nil
+    }
     func friendLocations() -> [FriendLocation] {
         [FriendLocation(friendId: bori, shareId: UUID(), expiresAt: .now + 3000, position: SharedPosition(lat: 37.5450, lng: 127.0390, accuracy: 8, recordedAt: .now))].filter { !cut.contains($0.friendId) }
     }
