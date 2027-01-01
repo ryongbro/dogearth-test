@@ -101,7 +101,7 @@ final class DogMetalView: MTKView {
     var driver: DogDriver?
     #if canImport(UIKit)
     override func didMoveToWindow() { super.didMoveToWindow(); isPaused = window == nil }
-    @objc func pan(_ g: UIPanGestureRecognizer) { let x = g.translation(in: self).x; g.setTranslation(.zero, in: self); driver?.dragYaw -= Double(x) * 0.01; isPaused = false }
+    @objc func pan(_ g: UIPanGestureRecognizer) { let x = g.translation(in: self).x; g.setTranslation(.zero, in: self); driver?.dragYaw += Double(x) * 0.01; isPaused = false }
     #else
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); isPaused = window == nil }
     #endif
