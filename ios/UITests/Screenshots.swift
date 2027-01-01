@@ -109,6 +109,8 @@ nonisolated final class Screenshots: XCTestCase {
         shoot("40-invite")
         app.buttons["닫기"].firstMatch.tap()
         app.tabBars.buttons["기록"].tap()
+        // 예시 산책은 어제까지라 매달 1일에는 이 달이 비어 있다.
+        if !app.buttons["한 장으로 모아 보기"].waitForExistence(timeout: 5) { app.buttons["이전 달"].tap() }
         app.buttons["한 장으로 모아 보기"].tap()
         sleep(3)
         shoot("45-month-poster")
