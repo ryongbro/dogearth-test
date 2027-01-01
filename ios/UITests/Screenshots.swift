@@ -276,6 +276,7 @@ nonisolated final class Screenshots: XCTestCase {
     }
 
     @MainActor func testTwoDogs() {
+        stroll(0..<4)
         let app = launch("-two")
         XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 20))
         app.buttons["다른 선택"].tap()
@@ -301,6 +302,17 @@ nonisolated final class Screenshots: XCTestCase {
         app.buttons["저장"].tap()
         XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "3.2kg")).firstMatch.waitForExistence(timeout: 5), "둘째의 몸무게는 둘째에게 적혀야 한다")
         shoot("93-second-weight")
+        app.tabBars.buttons["산책"].tap()
+        app.buttons["start-walk"].tap()
+        allowLocation()
+        stroll(4..<10)
+        sleep(2)
+        shoot("94-two-walking")
+        app.buttons["끝내기"].firstMatch.tap()
+        let end = app.buttons["산책 끝내기"].firstMatch
+        if end.waitForExistence(timeout: 3) { end.tap() }
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "위스키", "두부")).firstMatch.waitForExistence(timeout: 10), "엽서에는 함께 걸은 둘의 이름이 있어야 한다")
+        shoot("95-two-postcard")
     }
 
     /// 산책 1,000번이 쌓인 뒤에도 화면이 멈칫하지 않는지 잰다.

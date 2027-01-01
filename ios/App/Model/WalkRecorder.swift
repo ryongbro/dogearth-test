@@ -48,7 +48,7 @@ import Observation
         writeFailed = false
         state = WalkState(event)
         beginTracking()
-        beginActivity(name: dogs.first?.name ?? "강아지")
+        beginActivity(name: Walk.together(dogs.map(\.name)))
     }
 
     /// 끝나지 않은 산책이 남아 있으면 되살린다. 오래된 것은 그대로 이어 가지 않고 사용자에게 묻는다.

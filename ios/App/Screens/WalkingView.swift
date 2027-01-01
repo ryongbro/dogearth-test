@@ -15,7 +15,9 @@ struct WalkingView: View {
     @Environment(\.openURL) private var openURL
     @Query private var walks: [Walk]
     @Query private var notes: [CareNote]
-    @State private var look: DogLook?
+    @Query(sort: \Dog.createdAt) private var dogs: [Dog]
+    /// 함께 걷는 강아지. 지도에는 둘까지 나란히 보인다.
+    @State private var looks: [DogLook] = []
     @State private var camera = MapCameraPosition.userLocation(fallback: .automatic)
     /// 사용자가 지도를 직접 움직이면 따라가기를 멈춘다.
     @State private var isFollowing = true
@@ -30,12 +32,18 @@ struct WalkingView: View {
             Map(position: $camera) {
                 RouteOnMap(route: s.route)
                 MarksOnMap(marks: s.marks)
-                if let here = s.latest, let look {
-                    Annotation(look.name, coordinate: here.coordinate.cl, anchor: .center) {
+                if let here = s.latest, !looks.isEmpty {
+                    Annotation(looks.map(\.name).joined(separator: ", "), coordinate: here.coordinate.cl, anchor: .center) {
                         TimelineView(.periodic(from: .now, by: 3)) { t in
-                            DogFigure(look: look, move: isMoving(s, at: t.date) ? .walk : .stand, camera: .map, heading: heading(s))
+                            ZStack {
+                                ForEach(Array(looks.enumerated()), id: \.offset) { i, look in
+                                    DogFigure(look: look, move: isMoving(s, at: t.date) ? .walk : .stand, camera: .map, heading: heading(s))
+                                        .frame(width: 96, height: 96)
+                                        .offset(x: looks.count > 1 ? (i == 0 ? -24 : 24) : 0, y: i == 0 ? 0 : 8)
+                                }
+                            }
                         }
-                        .frame(width: 96, height: 96)
+                        .frame(width: 144, height: 112)
                         .allowsHitTesting(false)
                     }
                     .annotationTitles(.hidden)
@@ -68,7 +76,10 @@ struct WalkingView: View {
             .sheet(isPresented: $showShare) { ShareLocationView() }
             .fullScreenCover(isPresented: $showCamera) { CameraPicker(onPhoto: keep).ignoresSafeArea() }
             .alert("사진을 저장하지 못했어요", isPresented: $photoFailed) { Button("확인") {} } message: { Text("아이폰 저장 공간을 확인한 뒤 다시 찍어 주세요.") }
-            .onAppear { look = app.walkingDogs.first?.look(walks: walks, notes: notes) }
+            .onAppear {
+                // 이어서 걷는 산책은 지금 고른 강아지가 아니라 그때 함께 나선 강아지를 보인다.
+                looks = dogs.filter { s.dogIDs.contains($0.id) }.prefix(2).map { $0.look(walks: walks, notes: notes) }
+            }
             .sensoryFeedback(.success, trigger: s.marks.count)
         }
     }

@@ -134,7 +134,7 @@ extension Dog {
     }
 
     /// 둘이면 함께 부르고, 셋부터는 첫 아이와 나머지로 줄인다.
-    private static func together(_ names: [String]) -> String {
+    static func together(_ names: [String]) -> String {
         guard let first = names.first else { return "강아지" }
         return names.count == 1 ? first : "\(first.with(.with)) \(names.count == 2 ? names[1] : "아이들")"
     }
