@@ -49,7 +49,8 @@ struct RootView: View {
             app.sharing.pendingInvite = token
             app.tab = .friends
         }
-        .confirmationDialog(app.unfinished?.isEnded == true ? "아직 저장하지 못한 산책이 있어요" : "끝나지 않은 산책이 있어요", isPresented: .init(get: { app.isAskingUnfinished }, set: { _ in }), titleVisibility: .visible, presenting: app.unfinished) { s in
+        // iOS 26에서는 고르는 창이 말풍선으로 떠 취소 단추가 숨으므로, 묻는 창은 모두 가운데에 띄운다.
+        .alert(app.unfinished?.isEnded == true ? "아직 저장하지 못한 산책이 있어요" : "끝나지 않은 산책이 있어요", isPresented: .init(get: { app.isAskingUnfinished }, set: { _ in }), presenting: app.unfinished) { s in
             if !s.isEnded { Button("이어서 걷기") { app.continueUnfinished() } }
             Button(s.isEnded ? "다시 저장" : "여기까지 저장") { app.settleUnfinished(keep: true) }
             Button("지우기", role: .destructive) { app.settleUnfinished(keep: false) }

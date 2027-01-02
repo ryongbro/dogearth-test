@@ -211,11 +211,13 @@ private struct FriendDetail: View {
             } footer: { Text("끊거나 차단하면 서로의 위치가 바로 보이지 않아요. 상대에게 알리지 않아요.") }
         }
         .navigationTitle(friend.nickname)
-        .confirmationDialog("\(friend.nickname)님과 친구를 끊을까요?", isPresented: $isRemoving, titleVisibility: .visible) {
+        .alert("\(friend.nickname)님과 친구를 끊을까요?", isPresented: $isRemoving) {
             Button("친구 끊기", role: .destructive) { leave { await app.sharing.remove(friend.id) } }
+            Button("취소", role: .cancel) {}
         }
-        .confirmationDialog("\(friend.nickname)님을 차단할까요?", isPresented: $isBlocking, titleVisibility: .visible) {
+        .alert("\(friend.nickname)님을 차단할까요?", isPresented: $isBlocking) {
             Button("차단하기", role: .destructive) { leave { await app.sharing.block(friend.id) } }
+            Button("취소", role: .cancel) {}
         } message: { Text("친구 관계가 끊기고 다시 초대할 수 없어요. 설정에서 풀 수 있어요.") }
         .sheet(isPresented: $isReporting) { ReportView(friend: friend) { dismiss() }.sharingAlert(app.sharing) }
     }

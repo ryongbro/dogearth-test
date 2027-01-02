@@ -166,7 +166,7 @@ struct WalkingView: View {
         .padding(20)
         .background(Theme.surface, in: .rect(topLeadingRadius: 28, topTrailingRadius: 28))
         .background(alignment: .bottom) { Theme.surface.frame(height: 60).offset(y: 50) }
-        .confirmationDialog("산책을 끝낼까요?", isPresented: $isConfirmingEnd, titleVisibility: .visible) {
+        .alert("산책을 끝낼까요?", isPresented: $isConfirmingEnd) {
             Button("산책 끝내기") { app.endWalk() }
             // 집에 와서 끝내기를 잊었을 때.
             if let moved = s.lastMovedAt, Date.now.timeIntervalSince(moved) > 10 * 60 {

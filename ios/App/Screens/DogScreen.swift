@@ -320,7 +320,7 @@ private struct CareSection: View {
             }
         }
         .sheet(isPresented: $isEditing) { NavigationStack { DogEditor(dog: dog) } }
-        .confirmationDialog("\(dog.name.with(.with)) 이별했나요?", isPresented: $isSayingFarewell, titleVisibility: .visible) {
+        .alert("\(dog.name.with(.with)) 이별했나요?", isPresented: $isSayingFarewell) {
             Button("네, 기록을 간직할게요") {
                 dog.farewellAt = .now
                 app.commit()

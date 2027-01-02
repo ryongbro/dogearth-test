@@ -116,7 +116,7 @@ struct PostcardView: View {
             }
             .alert("사진을 읽지 못했어요", isPresented: $photoFailed) { Button("확인") {} } message: { Text("다른 사진을 골라 주세요.") }
             .fullScreenCover(isPresented: $showCamera) { CameraPicker { add(small: $0.jpegData(compressionQuality: 0.95).flatMap(PhotoData.shrink)) }.ignoresSafeArea() }
-            .confirmationDialog("산책할 시간에 알려 드릴까요?", isPresented: $askReminders, titleVisibility: .visible) {
+            .alert("산책할 시간에 알려 드릴까요?", isPresented: $askReminders) {
                 Button("평소 산책 시간에 알리기") { turnOnReminders() }
                 Button("괜찮아요", role: .cancel) { dismiss() }
             } message: { Text("하루 한 번만, 밤에는 쉬어요. 시간은 설정에서 바꿀 수 있어요.") }

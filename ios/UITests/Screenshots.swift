@@ -75,6 +75,8 @@ nonisolated final class Screenshots: XCTestCase {
         app.buttons["keep-postcard"].tap()
         sleep(2)
         shoot("09-first-reminder")
+        app.buttons["괜찮아요"].firstMatch.tap()
+        XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 5), "거절해도 첫 화면으로 돌아와야 한다")
     }
 
     @MainActor func testWalkAndTabs() {
@@ -269,6 +271,8 @@ nonisolated final class Screenshots: XCTestCase {
         XCTAssert(app.buttons["end-walk"].waitForExistence(timeout: 10))
         stroll(1..<5)
         app.buttons["end-walk"].tap()
+        sleep(1)
+        shoot("77-end-walk")
         app.buttons["산책 끝내기"].firstMatch.tap()
         let ask = app.staticTexts["아직 저장하지 못한 산책이 있어요"]
         XCTAssert(ask.waitForExistence(timeout: 10))
