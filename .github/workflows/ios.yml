@@ -1,0 +1,81 @@
+name: iOS
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['ios/**', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+jobs:
+  app:
+    # 공개 저장소에서는 표준 macOS 실행기가 무료다. 저장소를 비공개로 바꾸면 요금이 붙는다.
+    # 애플 칩 실행기가 모자라 15분 뒤 취소될 때가 많아 인텔에서도 빌드한다. 인텔은 화면 시험이 너무 느려 빌드만 확인한다. 출시 준비 때 xcode-27로 다시 확인한다.
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15-intel, macos-15] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: 가장 새 Xcode 고르기
+        run: |
+          ls -d /Applications/Xcode_*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          xcodebuild -version
+      - name: 음식 분류 이름 확인
+        run: swift ios/scripts/check-vision-labels.swift ios/DogEarthCore/Sources/DogEarthCore/FoodGuide.swift
+      - name: 앱 빌드
+        run: |
+          xcodebuild build-for-testing -project ios/DogEarth.xcodeproj -scheme DogEarth \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" SWIFT_OPTIMIZATION_LEVEL=-O -quiet > build.log 2>&1 || FAILED=1
+          grep -E "^/.*(error|warning):" build.log | sed "s|$PWD/||" | sort -u || true
+          # 컴파일러가 멈춘 경우 어느 함수였는지
+          grep -E "^[0-9]+\.[[:space:]]" build.log | cut -c1-600 | sort -u || true
+          [ -z "$FAILED" ] || { grep -vE "^/|^ *[|\`]" build.log | tail -30; exit 1; }
+      - name: 화면 시험과 갈무리
+        if: matrix.os == 'macos-15'
+        run: |
+          xcrun simctl list devices available | grep iPhone
+          NAME=$(xcrun simctl list devices available | grep -oE "iPhone [0-9]+( Pro)?" | sort -Vu | tail -1)
+          xcodebuild test-without-building -project ios/DogEarth.xcodeproj -scheme DogEarth \
+            -destination "platform=iOS Simulator,name=$NAME" -derivedDataPath build \
+            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO -quiet > test.log 2>&1 || FAILED=1
+          tail -20 test.log
+          [ -z "$FAILED" ] && exit 0
+          xcrun xcresulttool get test-results summary --path result.xcresult | cut -c1-600 | head -80
+          # 앱이 멈췄으면 어디서였는지
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/DogEarth*.ips 2>/dev/null | head -2); do python3 ios/scripts/crash-frames.py "$f"; done
+          exit 1
+      - name: 작은 아이폰, 어두운 화면, iOS 18에서 확인
+        if: matrix.os == 'macos-15'
+        run: |
+          ID=$(xcrun simctl list -j devices available | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          se = [(k.split('iOS-')[1], x['udid']) for k, v in d.items() if 'iOS-18' in k for x in v if 'iPhone SE' in x['name']]
+          print(min(se)[1] if se else '')
+          print(se, file=sys.stderr)")
+          [ -n "$ID" ] || { echo "::warning::iOS 18의 iPhone SE가 없어 건너뜀"; exit 0; }
+          xcrun simctl boot "$ID" && xcrun simctl ui "$ID" appearance dark
+          TEST_RUNNER_SHOT_SUFFIX=-se xcodebuild test-without-building -project ios/DogEarth.xcodeproj -scheme DogEarth \
+            -destination "id=$ID" -derivedDataPath build -resultBundlePath small.xcresult CODE_SIGNING_ALLOWED=NO -quiet \
+            -only-testing:DogEarthUITests/Screenshots/testFirstMeeting -only-testing:DogEarthUITests/Screenshots/testWalkAndTabs \
+            -only-testing:DogEarthUITests/Screenshots/testNightAndTools > small.log 2>&1 || FAILED=1
+          tail -10 small.log
+          [ -z "$FAILED" ] && exit 0
+          xcrun xcresulttool get test-results summary --path small.xcresult | cut -c1-600 | head -80
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/DogEarth*.ips 2>/dev/null | head -2); do python3 ios/scripts/crash-frames.py "$f"; done
+          exit 1
+      - name: 갈무리 꺼내기
+        if: always() && matrix.os == 'macos-15'
+        run: |
+          mkdir -p shots && xcrun xcresulttool export attachments --path result.xcresult --output-path shots || true
+          mkdir -p shots-small && xcrun xcresulttool export attachments --path small.xcresult --output-path shots-small || true
+          ls shots | head -40
+      - name: 갈무리를 로그에도 남기기
+        # 그림 보관소에 닿지 못하는 곳에서도 ios/scripts/shots-from-log.py로 꺼내 볼 수 있다. 예시 자료만 담긴 화면이다.
+        if: always() && matrix.os == 'macos-15'
+        run: python3 ios/scripts/shots-to-log.py shots && python3 ios/scripts/shots-to-log.py shots-small
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.os == 'macos-15'
+        with: { name: 'screenshots-${{ matrix.os }}', path: shots, retention-days: 7, if-no-files-found: ignore }

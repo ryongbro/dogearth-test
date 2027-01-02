@@ -1,0 +1,31 @@
+name: 강아지 움직임 패키지
+on:
+  push:
+    paths: ['ios/DogMotion/**', '.github/workflows/dogmotion.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    # 애플 칩 맥이 밀릴 때가 있어 인텔 맥에서도 함께 돌린다
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults: { run: { working-directory: ios/DogMotion } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version && swift --version
+      - name: 시험과 그림
+        run: |
+          set -o pipefail; mkdir -p pictures
+          DOG_PICTURES="$PWD/pictures" swift test 2>&1 | tee test.log
+      - name: 결과를 주석으로 남기기
+        if: always()
+        run: |
+          grep -E 'recorded an issue|error:' test.log | head -8 | sed 's/^/::error::/' || true
+          grep '같은 그림 비교' test.log | sed 's/^/::notice::/' || true
+      - name: 아이폰용 빌드
+        if: always()
+        run: xcodebuild build -scheme DogMotion-Package -destination 'generic/platform=iOS Simulator' -quiet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'pictures-${{ matrix.os }}', path: ios/DogMotion/pictures }
