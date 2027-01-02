@@ -152,6 +152,8 @@ import SwiftUI
         if keep { finished = save(recorder.closeUnfinished(u)) } else { recorder.discard() }
     }
 
+    func postponeUnfinished() { isAskingUnfinished = false }
+
     func continueUnfinished() {
         guard let u = unfinished else { return }
         unfinished = nil
@@ -199,6 +201,8 @@ import SwiftUI
 
     /// 앱이 앞으로 나올 때마다.
     func becameActive() async {
+        // 나중에 답하기로 한 산책은 앱으로 돌아올 때 다시 묻는다.
+        if unfinished != nil { isAskingUnfinished = true }
         UserDefaults.standard.set(Date.now, forKey: "lastVisit")
         planReminders()
         await updateWidget()
