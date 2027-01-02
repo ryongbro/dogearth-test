@@ -49,12 +49,12 @@ struct RootView: View {
             app.sharing.pendingInvite = token
             app.tab = .friends
         }
-        .confirmationDialog(app.unfinished?.isEnded == true ? "아직 저장하지 못한 산책이 있어요" : "끝나지 않은 산책이 있어요", isPresented: .init(get: { app.unfinished != nil }, set: { _ in }), titleVisibility: .visible, presenting: app.unfinished) { s in
+        .confirmationDialog(app.unfinished?.isEnded == true ? "아직 저장하지 못한 산책이 있어요" : "끝나지 않은 산책이 있어요", isPresented: .init(get: { app.isAskingUnfinished }, set: { _ in }), titleVisibility: .visible, presenting: app.unfinished) { s in
             if !s.isEnded { Button("이어서 걷기") { app.continueUnfinished() } }
             Button(s.isEnded ? "다시 저장" : "여기까지 저장") { app.settleUnfinished(keep: true) }
             Button("지우기", role: .destructive) { app.settleUnfinished(keep: false) }
         } message: { s in
-            Text("\(s.startedAt.formatted(date: .abbreviated, time: .shortened))에 시작해 \(Format.distanceText(s.distance)) 걸었어요.")
+            Text("\(s.startedAt.formatted(date: .abbreviated, time: .shortened))에 시작해 \(Format.distanceText(s.distance)) 걸었어요.\(s.isEnded ? " 아이폰 저장 공간을 조금 비우고 다시 저장해 주세요. 그때까지 기록은 그대로 있어요." : "")")
         }
         .noticeAlert(app)
         .sharingAlert(sharing)

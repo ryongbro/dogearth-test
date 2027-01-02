@@ -6,6 +6,14 @@ import SwiftUI
 
 /// 화면 시험용 예시. 배포용 앱에는 들어가지 않는다. 위치는 서울숲 둘레이고 사람과 강아지는 지어낸 것이다.
 enum Demo {
+    /// 산책을 끝낼 때와 처음 다시 저장할 때 저장 공간이 모자란 것처럼 실패한다.
+    private static var savesToFail = ProcessInfo.processInfo.arguments.contains("-full-disk") ? 2 : 0
+    static func failSaveIfAsked() throws {
+        guard savesToFail > 0 else { return }
+        savesToFail -= 1
+        throw CocoaError(.fileWriteOutOfSpace)
+    }
+
     static func model() -> AppModel {
         let args = ProcessInfo.processInfo.arguments
         let defaults = UserDefaults(suiteName: "demo")!

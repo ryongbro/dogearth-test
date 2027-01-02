@@ -54,6 +54,27 @@ nonisolated final class Screenshots: XCTestCase {
         XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 5))
         sleep(6)
         shoot("03-first-day")
+        for (i, tab) in ["기록", "강아지", "친구"].enumerated() {
+            app.tabBars.buttons[tab].tap()
+            sleep(3)
+            shoot("0\(i + 4)-first-tab")
+        }
+        app.tabBars.buttons["산책"].tap()
+        stroll(0..<1)
+        app.buttons["start-walk"].tap()
+        sleep(2)
+        shoot("07-first-permission")
+        allowLocation()
+        XCTAssert(app.buttons["end-walk"].waitForExistence(timeout: 10))
+        stroll(1..<6)
+        app.buttons["end-walk"].tap()
+        app.buttons["산책 끝내기"].firstMatch.tap()
+        XCTAssert(app.buttons["keep-postcard"].waitForExistence(timeout: 10))
+        sleep(1)
+        shoot("08-first-postcard")
+        app.buttons["keep-postcard"].tap()
+        sleep(2)
+        shoot("09-first-reminder")
     }
 
     @MainActor func testWalkAndTabs() {
@@ -236,6 +257,29 @@ nonisolated final class Screenshots: XCTestCase {
         XCTAssert(stale.buttons["keep-postcard"].waitForExistence(timeout: 10))
         sleep(1)
         shoot("72-stale-postcard")
+    }
+
+    /// 저장 공간이 모자라 산책을 저장하지 못해도 잃지 않고, 다시 저장할 수 있다.
+    @MainActor func testWalkSurvivesFullDisk() {
+        stroll(0..<1)
+        let app = launch("-full-disk")
+        XCTAssert(app.buttons["start-walk"].waitForExistence(timeout: 20))
+        app.buttons["start-walk"].tap()
+        allowLocation()
+        XCTAssert(app.buttons["end-walk"].waitForExistence(timeout: 10))
+        stroll(1..<5)
+        app.buttons["end-walk"].tap()
+        app.buttons["산책 끝내기"].firstMatch.tap()
+        let ask = app.staticTexts["아직 저장하지 못한 산책이 있어요"]
+        XCTAssert(ask.waitForExistence(timeout: 10))
+        shoot("75-not-saved")
+        app.buttons["다시 저장"].firstMatch.tap()
+        sleep(2)
+        XCTAssert(ask.waitForExistence(timeout: 10), "또 실패하면 다시 물어야 한다")
+        app.buttons["다시 저장"].firstMatch.tap()
+        XCTAssert(app.buttons["keep-postcard"].waitForExistence(timeout: 10))
+        sleep(1)
+        shoot("76-saved-again")
     }
 
     /// 앱이 꺼졌다 켜져도 켜 둔 공유는 이어지고, 끈 공유는 그 말이 서버에 닿지 않아도 되살아나지 않는다.

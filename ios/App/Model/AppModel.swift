@@ -22,7 +22,9 @@ import SwiftUI
     var tab = Tab.place
     /// 방금 끝낸 산책. 엽서 화면을 띄운다.
     var finished: Walk?
-    var unfinished: WalkState?
+    var unfinished: WalkState? { didSet { isAskingUnfinished = unfinished != nil } }
+    /// 지난 산책을 어떻게 할지 묻는 창. 닫히는 화면과 겹치면 뜨지 않으므로 잠시 뒤에 연다.
+    private(set) var isAskingUnfinished = false
     var notice: String?
     @ObservationIgnored private(set) var lastVisit: Date?
 
@@ -126,11 +128,16 @@ import SwiftUI
         context.insert(walk)
         let photos = s.marks.compactMap { m in recorder.photoData(m).map { Photo(data: $0, takenAt: m.at, walk: walk) } }
         photos.forEach(context.insert)
-        guard commit() else {
+        guard commit(quietly: true) else {
             // 기록 파일은 그대로 있다. 새 산책이 덮어쓰지 않게 붙들고, 저장 공간을 비운 뒤 다시 저장하게 한다.
             photos.forEach(context.delete)
             context.delete(walk)
             unfinished = s
+            isAskingUnfinished = false
+            Task {
+                try? await Task.sleep(for: .seconds(0.8))
+                isAskingUnfinished = unfinished != nil
+            }
             return nil
         }
         recorder.discard()
@@ -210,12 +217,16 @@ import SwiftUI
 
     func fetch<T: PersistentModel>(_ d: FetchDescriptor<T>) -> [T] { (try? context.fetch(d)) ?? [] }
 
-    @discardableResult func commit() -> Bool {
+    /// quietly는 부른 쪽에서 실패를 따로 알릴 때 쓴다.
+    @discardableResult func commit(quietly: Bool = false) -> Bool {
         do {
+            #if DEBUG
+            try Demo.failSaveIfAsked()
+            #endif
             try context.save()
             return true
         } catch {
-            notice = "저장하지 못했어요. 아이폰 저장 공간을 확인해 주세요."
+            if !quietly { notice = "저장하지 못했어요. 아이폰 저장 공간을 확인해 주세요." }
             return false
         }
     }

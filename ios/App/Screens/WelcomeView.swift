@@ -74,7 +74,8 @@ struct DogEditor: View {
                     Text("남자아이").tag(true)
                     Text("여자아이").tag(false)
                 }
-                Toggle("평소에 꼬리를 내리고 다녀요", isOn: .init(get: { tailRest != nil }, set: { tailRest = $0 ? Dog.lowTail : nil }))
+                // 첫 만남에서는 꼭 필요한 것만 묻는다.
+                if dog != nil { Toggle("평소에 꼬리를 내리고 다녀요", isOn: .init(get: { tailRest != nil }, set: { tailRest = $0 ? Dog.lowTail : nil })) }
             }
             Section {
                 Toggle("생일을 알아요", isOn: $knowsBirthday)
@@ -97,8 +98,17 @@ struct DogEditor: View {
         .toolbar {
             // 처음 시작할 때는 돌아갈 곳이 없다.
             if isPresented { ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(dog == nil ? "만나기" : "저장") { save() }.disabled(trimmed.isEmpty).accessibilityIdentifier("dog-save")
+            if dog != nil { ToolbarItem(placement: .confirmationAction) { Button("저장") { save() }.disabled(trimmed.isEmpty).accessibilityIdentifier("dog-save") } }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if dog == nil {
+                Button(trimmed.isEmpty ? "이름을 적어 주세요" : "\(trimmed.with(.with)) 시작하기") { save() }
+                    .buttonStyle(.lead)
+                    .disabled(trimmed.isEmpty)
+                    .accessibilityIdentifier("dog-save")
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .background(Theme.ground)
             }
         }
         .onChange(of: breedID) { if coatIndex >= breed.coats.count { coatIndex = 0 } }
